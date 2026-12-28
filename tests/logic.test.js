@@ -101,6 +101,39 @@ test('once task statuses: open, done, overdue and late', () => {
   assert.equal(logic.onceStatus({ ...task, completedAt: new Date(2026, 2, 11, 0, 1).getTime() }, { 'o|2026-03-10': true }, nowAfter), 'late');
 });
 
+test('timer uses start timestamp, survives midnight and only one timer runs', () => {
+  const start = new Date(2026, 2, 10, 23, 50, 0).getTime();
+  let entries = logic.startTimer([], 't1', start, 'e1');
+  const atMidnight = new Date(2026, 2, 11, 0, 0, 0).getTime();
+  assert.equal(entries.length, 1);
+  assert.equal(logic.entryDurationMs(entries[0], atMidnight), atMidnight - start);
+  assert.equal(logic.entryDate(entries[0]), '2026-03-10');
+  assert.equal(logic.runningEntry(entries).id, 'e1');
+
+  const task = { id: 't1', repeat: 'daily', deadline: '2026-03-10', createdAt: '2026-03-10' };
+  const p1 = logic.periodInfo(task, 1);
+  const p2 = logic.periodInfo(task, 2);
+  assert.equal(logic.periodTimeMs(entries, task, p1, atMidnight), atMidnight - start);
+  assert.equal(logic.periodTimeMs(entries, task, p2, atMidnight), 0);
+
+  const later = start + 25 * 60000;
+  entries = logic.stopTimer(entries, 't1', later);
+  assert.equal(logic.runningEntry(entries), null);
+  assert.equal(logic.entryDurationMs(entries[0], later + 999999), 25 * 60000);
+  assert.equal(logic.entryDate(entries[0]), '2026-03-10');
+
+  entries = logic.startTimer(entries, 't2', later, 'e2');
+  entries = logic.startTimer(entries, 't3', later + 60000, 'e3');
+  assert.equal(logic.runningEntry(entries).id, 'e3');
+  assert.equal(entries.find((e) => e.id === 'e2').end, later + 60000);
+
+  let withManual = logic.addManualEntry(entries, 't1', '2026-03-10', 30, 'm1');
+  assert.equal(logic.entryDurationMs(withManual.find((e) => e.id === 'm1'), 0), 30 * 60000);
+  assert.equal(logic.entryDate(withManual.find((e) => e.id === 'm1')), '2026-03-10');
+  withManual = logic.deleteTimeEntry(withManual, 'm1');
+  assert.equal(withManual.some((e) => e.id === 'm1'), false);
+});
+
 test('v1 migration maps startDate, endDate and done entries', () => {
   const v1Tasks = [
     { id: 'a', name: 'Daily', repeat: 'daily', startDate: '2026-03-01', endDate: '2026-03-10', interval: 1, defaultDone: true, amount: 0, unit: '' },

@@ -51,7 +51,7 @@
   function renderCard(task, app, today, now, doneSection) {
     var logic = D.logic, esc = D.ui.dom.esc;
     var isRecurring = task.repeat !== 'once';
-    var period = isRecurring ? logic.currentPeriod(task, today) : { k: 1, deadline: task.deadline };
+    var period = isRecurring ? logic.currentPeriod(task, today) : { k: 1, start: task.createdAt || task.deadline, deadline: task.deadline };
     var deadline = period ? period.deadline : task.deadline;
     var done = period ? logic.isPeriodDone(task, deadline, app.done) : true;
     var b = badgeFor(task, app, today, now);
@@ -73,6 +73,11 @@
         '<input type="range" class="qty-slider" min="0" max="' + task.amount + '" step="1" value="' + val + '" data-slider="' + esc(task.id) + '" data-deadline="' + deadline + '" style="background:linear-gradient(90deg,#ff7a35 0%,#ff7a35 ' + pct + '%,#1a2a3a ' + pct + '%,#1a2a3a 100%)">' +
         '<div class="qty-val" data-qty="' + esc(task.id) + '">' + val + ' / ' + task.amount + ' ' + esc(task.unit || '') + '</div></div>';
     }
+    var ms = period ? logic.periodTimeMs(app.time, task, period, now) : 0;
+    html += '<div class="task-foot">' +
+      '<div class="task-time"><span class="time-val" data-time-val="' + esc(task.id) + '">' + logic.formatDuration(ms) + '</span> <span class="time-cap">' + (isRecurring ? 'this period' : 'total') + '</span></div>' +
+      (period ? D.ui.time.timerButtonHtml(task, app) : '') +
+      '</div>';
     html += '</div>';
     return html;
   }
@@ -180,8 +185,27 @@
       });
     });
 
+    Array.prototype.forEach.call(box.querySelectorAll('[data-open]'), function (el) {
+      el.addEventListener('click', function () {
+        D.ui.detail.open(el.getAttribute('data-open'));
+      });
+    });
+
+    D.ui.time.bindAll(box, app, render);
+
     D.nav.show('list');
   }
 
-  D.ui.list = { render: render, deleteTask: deleteTask };
+  function onTick(now) {
+    var app = D.app, logic = D.logic, today = D.today();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-time-val]'), function (el) {
+      var id = el.getAttribute('data-time-val');
+      var task = app.tasks.filter(function (x) { return x.id === id; })[0];
+      if (!task) return;
+      var p = task.repeat === 'once' ? null : logic.currentPeriod(task, today);
+      el.textContent = logic.formatDuration(logic.periodTimeMs(app.time, task, p, now));
+    });
+  }
+
+  D.ui.list = { render: render, deleteTask: deleteTask, onTick: onTick };
 })(window);

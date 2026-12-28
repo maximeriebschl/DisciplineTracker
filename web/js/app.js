@@ -27,7 +27,7 @@
     banner.classList.remove('hidden');
   }
 
-  var SCREENS = ['list', 'add', 'dashboard', 'settings'];
+  var SCREENS = ['list', 'detail', 'add', 'dashboard', 'settings'];
   function show(name) {
     SCREENS.forEach(function (s) {
       var el = $('screen-' + s);
@@ -48,9 +48,17 @@
   $('settings-back').addEventListener('click', backToList);
   $('add-back').addEventListener('click', backToList);
   $('dash-back').addEventListener('click', backToList);
+  $('detail-back').addEventListener('click', backToList);
 
   D.ui.add.init();
   D.ui.settings.init();
+
+  setInterval(function () {
+    var now = Date.now();
+    D.ui.time.refreshLive(now);
+    D.ui.list.onTick(now);
+    D.ui.detail.onTick(now);
+  }, 1000);
 
   D.ui.list.render();
 })(window);

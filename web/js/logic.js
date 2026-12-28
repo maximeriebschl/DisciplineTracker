@@ -337,6 +337,92 @@
     return { ok: true, tasks: tasks, done: done, time: [] };
   }
 
+  /* ================= time tracking ================= */
+
+  function isRunningEntry(entry) {
+    return !!entry && !entry.manual && (entry.end === null || entry.end === undefined);
+  }
+
+  function entryDurationMs(entry, now) {
+    if (entry.manual) return Math.max(0, Math.round((Number(entry.minutes) || 0) * 60000));
+    var end = isRunningEntry(entry) ? now : entry.end;
+    return Math.max(0, end - entry.start);
+  }
+
+  function entryDate(entry) {
+    if (entry.manual) return entry.date;
+    return fmt(new Date(entry.start));
+  }
+
+  function runningEntry(entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (isRunningEntry(entries[i])) return entries[i];
+    }
+    return null;
+  }
+
+  function startTimer(entries, taskId, now, id) {
+    var out = entries.map(function (e) {
+      if (isRunningEntry(e)) {
+        return { id: e.id, taskId: e.taskId, start: e.start, end: Math.max(e.start, now) };
+      }
+      return e;
+    });
+    out.push({ id: id, taskId: taskId, start: now, end: null });
+    return out;
+  }
+
+  function stopTimer(entries, taskId, now) {
+    return entries.map(function (e) {
+      if (isRunningEntry(e) && (!taskId || e.taskId === taskId)) {
+        return { id: e.id, taskId: e.taskId, start: e.start, end: Math.max(e.start, now) };
+      }
+      return e;
+    });
+  }
+
+  function addManualEntry(entries, taskId, date, minutes, id) {
+    return entries.concat([{ id: id, taskId: taskId, date: date, minutes: minutes, manual: true }]);
+  }
+
+  function deleteTimeEntry(entries, id) {
+    return entries.filter(function (e) { return e.id !== id; });
+  }
+
+  function taskTotalMs(entries, taskId, now) {
+    var total = 0;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].taskId === taskId) total += entryDurationMs(entries[i], now);
+    }
+    return total;
+  }
+
+  function periodTimeMs(entries, task, period, now) {
+    if (task.repeat === 'once') return taskTotalMs(entries, task.id, now);
+    if (!period) return 0;
+    var total = 0;
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e.taskId !== task.id) continue;
+      var d = entryDate(e);
+      if (d >= period.start && d <= period.deadline) total += entryDurationMs(e, now);
+    }
+    return total;
+  }
+
+  function formatDuration(ms) {
+    var totalMin = Math.floor(Math.max(0, ms) / 60000);
+    if (totalMin < 1) return '0m';
+    var h = Math.floor(totalMin / 60), m = totalMin % 60;
+    return h > 0 ? h + 'h ' + pad(m) + 'm' : m + 'm';
+  }
+
+  function formatClock(ms) {
+    var s = Math.floor(Math.max(0, ms) / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h > 0 ? pad(h) + ':' : '') + pad(m) + ':' + pad(sec);
+  }
+
   /* ================= legacy day helpers (used by calendar/day/dashboard until replaced) ================= */
 
   function isDue(task, dateStr) { return !!findPeriodByDeadline(task, dateStr); }
@@ -430,6 +516,18 @@
     toggleDone: toggleDone,
     onceStatus: onceStatus,
     migrateV1: migrateV1,
+    isRunningEntry: isRunningEntry,
+    entryDurationMs: entryDurationMs,
+    entryDate: entryDate,
+    runningEntry: runningEntry,
+    startTimer: startTimer,
+    stopTimer: stopTimer,
+    addManualEntry: addManualEntry,
+    deleteTimeEntry: deleteTimeEntry,
+    taskTotalMs: taskTotalMs,
+    periodTimeMs: periodTimeMs,
+    formatDuration: formatDuration,
+    formatClock: formatClock,
     isDue: isDue,
     dueOn: dueOn,
     progressValue: progressValue,

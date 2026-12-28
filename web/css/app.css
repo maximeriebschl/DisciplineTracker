@@ -60,6 +60,29 @@ main::-webkit-scrollbar{display:none}
 .due-badge.soon{background:rgba(255,170,0,.15);color:#ffaa00}
 .due-badge.missed{background:rgba(255,59,59,.15);color:var(--accent2)}
 .due-badge.none{background:var(--line);color:var(--dim)}
+.task-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.task-time{font-size:10px;color:var(--dim);letter-spacing:.5px}
+.task-time .time-val{font-size:13px;font-weight:700;color:var(--fg)}
+.task-time .time-cap{text-transform:uppercase;letter-spacing:1px}
+.timer-btn{padding:7px 14px;border-radius:16px;border:1px solid rgba(255,107,53,.45);background:rgba(255,107,53,.12);color:var(--accent);font-size:10px;font-weight:800;letter-spacing:1px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.timer-btn.running{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.timer-btn:active{filter:brightness(1.15)}
+
+/* ---------- Task detail / time ---------- */
+.detail-total{font-size:28px;font-weight:700;font-family:'Orbitron',sans-serif;color:var(--fg);margin:2px 0}
+.detail-sub{font-size:9px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase}
+.detail-actions{margin-top:12px;display:flex;gap:8px}
+.entry-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.entry-row:last-child{border-bottom:none}
+.entry-info{flex:1;min-width:0}
+.entry-date{font-size:9px;color:var(--dim);letter-spacing:1px}
+.entry-dur{font-size:14px;font-weight:700;margin-top:2px;color:var(--fg);font-variant-numeric:tabular-nums}
+.manual-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.manual-form input{padding:10px;font-size:13px}
+.manual-form .manual-min{width:92px;flex:1}
+.manual-form .manual-date{flex:1.4;min-width:120px}
+.btn-mini{padding:10px 14px;border-radius:10px;border:1px solid rgba(255,107,53,.45);background:linear-gradient(180deg,#ffb066,#f4560d);color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;cursor:pointer}
+.manual-msg{flex-basis:100%;font-size:10px;color:var(--accent2);min-height:0}
 
 /* ---------- Add task ---------- */
 label{display:block;font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin:14px 0 6px}
