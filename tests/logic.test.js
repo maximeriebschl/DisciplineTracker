@@ -230,6 +230,92 @@ test('recurring overview pools rate and reports best streak and total time', () 
   assert.equal(logic.analyzeTask(once, done, entries, '2026-03-04', Date.now()), null);
 });
 
+test('export and validated import round-trip all data', () => {
+  const tasks = [
+    { id: 'a', name: 'Daily', repeat: 'daily', deadline: '2026-03-01', repeatUntil: '', interval: 1, defaultDone: false, amount: 0, unit: '', createdAt: '2026-03-01' },
+    { id: 'b', name: 'Once', repeat: 'once', deadline: '2026-03-05', repeatUntil: '', interval: 1, defaultDone: false, amount: 20, unit: 'pages', createdAt: '2026-03-01', completedAt: 1772670000000 }
+  ];
+  const done = { 'a|2026-03-01': true, 'b|2026-03-05': 20 };
+  const time = [
+    { id: 't1', taskId: 'a', date: '2026-03-01', minutes: 25, manual: true },
+    { id: 't2', taskId: 'b', start: 1772670000000, end: 1772673600000 },
+    { id: 't3', taskId: 'a', start: 1772673600000, end: null }
+  ];
+  const exported = logic.buildExportData(tasks, done, time, Date.UTC(2026, 2, 10));
+  assert.equal(exported.app, 'DisciplineTracker');
+  assert.equal(exported.version, 2);
+  assert.equal(exported.exportedAt, '2026-03-10T00:00:00.000Z');
+  const parsed = logic.parseImportText(JSON.stringify(exported));
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data.tasks, tasks);
+  assert.deepEqual(parsed.data.done, done);
+  assert.deepEqual(parsed.data.time, time);
+
+  // Migrated v1 data also round-trips through export/import.
+  const mig = logic.migrateV1(
+    [{ id: 'm', name: 'Legacy', repeat: 'interval', startDate: '2026-01-01', endDate: '2026-03-01', interval: 3, defaultDone: true, amount: 5, unit: 'x' }],
+    { 'm|2026-01-04': 5 }
+  );
+  assert.equal(mig.ok, true);
+  const migRound = logic.parseImportText(JSON.stringify(logic.buildExportData(mig.tasks, mig.done, mig.time, 0)));
+  assert.equal(migRound.ok, true);
+  assert.equal(migRound.data.tasks[0].deadline, '2026-01-01');
+  assert.equal(migRound.data.done['m|2026-01-04'], 5);
+});
+
+test('defective import data is rejected with a reason', () => {
+  const base = () => JSON.parse(JSON.stringify(logic.buildExportData(
+    [{ id: 'a', name: 'Daily', repeat: 'daily', deadline: '2026-03-01', repeatUntil: '', interval: 1, defaultDone: false, amount: 0, unit: '', createdAt: '2026-03-01' }],
+    { 'a|2026-03-01': true },
+    [{ id: 'm1', taskId: 'a', date: '2026-03-01', minutes: 10, manual: true }],
+    0
+  )));
+  const rejected = (mutate, label) => {
+    const obj = base();
+    mutate(obj);
+    const res = logic.parseImportText(JSON.stringify(obj));
+    assert.equal(res.ok, false, label);
+    assert.ok(res.error && res.error.length > 0, label);
+    assert.equal(res.data, undefined, label);
+  };
+
+  assert.equal(logic.parseImportText('').ok, false);
+  assert.equal(logic.parseImportText('{not json').ok, false);
+  assert.equal(logic.parseImportText('null').ok, false);
+  rejected((o) => { o.app = 'Other'; }, 'wrong app');
+  rejected((o) => { o.version = 1; }, 'wrong version');
+  rejected((o) => { o.tasks = {}; }, 'tasks not array');
+  rejected((o) => { o.done = []; }, 'done not object');
+  rejected((o) => { o.time = {}; }, 'time not array');
+  rejected((o) => { o.tasks[0].deadline = '2026-02-30'; }, 'invalid deadline');
+  rejected((o) => { o.tasks[0].createdAt = 'nope'; }, 'invalid createdAt');
+  rejected((o) => { o.tasks[0].repeat = 'hourly'; }, 'unknown repeat');
+  rejected((o) => { o.tasks[0].name = '   '; }, 'blank name');
+  rejected((o) => { o.tasks[0].amount = -1; }, 'negative amount');
+  rejected((o) => { o.tasks[0].amount = 1.5; }, 'fractional amount');
+  rejected((o) => { o.tasks.push({ ...o.tasks[0] }); }, 'duplicate task id');
+  rejected((o) => { o.tasks[0].repeat = 'interval'; o.tasks[0].interval = 1; }, 'interval below 2');
+  rejected((o) => { o.tasks[0].interval = 3; }, 'interval on daily task');
+  rejected((o) => { o.tasks[0].repeatUntil = '2026-02-01'; o.tasks[0].repeat = 'daily'; }, 'repeatUntil before deadline');
+  rejected((o) => { o.tasks[0].amount = 5; o.done['a|2026-03-01'] = 2.5; }, 'fractional done value');
+  rejected((o) => { o.done['missing|2026-03-01'] = true; }, 'done for unknown task');
+  rejected((o) => { o.done['a|bad-date'] = true; }, 'done with bad date');
+  rejected((o) => { o.done['a|2026-03-02'] = 'yes'; }, 'done with bad value');
+  rejected((o) => { o.time[0].minutes = 0; }, 'manual minutes zero');
+  rejected((o) => { o.time[0].minutes = 2.5; }, 'manual minutes fractional');
+  rejected((o) => { o.time[0].date = 'bad'; }, 'manual bad date');
+  rejected((o) => { o.time[0].taskId = 'missing'; }, 'time for unknown task');
+  rejected((o) => { o.time.push({ ...o.time[0] }); }, 'duplicate time id');
+  rejected((o) => { o.time.push({ id: 't1', taskId: 'a', start: 2000, end: 1000 }); }, 'timer ends before start');
+  rejected((o) => {
+    o.time.push({ id: 't1', taskId: 'a', start: 1000, end: null });
+    o.time.push({ id: 't2', taskId: 'a', start: 2000, end: null });
+  }, 'two running timers');
+
+  const tooBig = 'x'.repeat(logic.MAX_IMPORT_CHARS + 1);
+  assert.equal(logic.parseImportText(tooBig).ok, false);
+});
+
 test('v1 migration maps startDate, endDate and done entries', () => {
   const v1Tasks = [
     { id: 'a', name: 'Daily', repeat: 'daily', startDate: '2026-03-01', endDate: '2026-03-10', interval: 1, defaultDone: true, amount: 0, unit: '' },

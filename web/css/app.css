@@ -163,3 +163,8 @@ input:focus{border-color:var(--accent)}
 .btn-outline{background:transparent;color:var(--accent);border:1px solid rgba(255,107,53,.45)}
 .period-form{margin-top:8px;padding:8px;background:#0c0d0f;border:1px solid var(--line);border-radius:10px}
 .btn-mini{white-space:nowrap}
+
+/* ---------- Export / import ---------- */
+.confirm-box{margin-top:12px;padding:12px;border:1px solid rgba(255,107,53,.45);border-radius:12px;background:rgba(255,107,53,.07)}
+.confirm-text{font-size:11px;line-height:1.5;color:var(--fg);margin-bottom:10px}
+.confirm-box .row2 .btn{margin-top:0}

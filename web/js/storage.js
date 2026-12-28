@@ -85,8 +85,12 @@
 
   function save(state) {
     if (!state || state.readOnly) return false;
-    persistRaw(state.tasks, state.done, state.time);
-    return true;
+    try {
+      persistRaw(state.tasks, state.done, state.time);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   root.DT = root.DT || {};

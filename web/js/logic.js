@@ -328,7 +328,7 @@
       var id = key.slice(0, sep), date = key.slice(sep + 1);
       if (!isValidDate(date)) return { ok: false, error: 'Legacy done entry with invalid date' };
       var val = v1Done[key];
-      if (typeof val !== 'boolean' && !(typeof val === 'number' && isFinite(val) && val >= 0)) {
+      if (typeof val !== 'boolean' && !(typeof val === 'number' && isFinite(val) && Math.floor(val) === val && val >= 0)) {
         return { ok: false, error: 'Legacy done entry with invalid value' };
       }
       if (ids[id]) done[doneKey(id, date)] = val;
@@ -421,6 +421,163 @@
     var s = Math.floor(Math.max(0, ms) / 1000);
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return (h > 0 ? pad(h) + ':' : '') + pad(m) + ':' + pad(sec);
+  }
+
+  /* ================= export / import ================= */
+
+  var MAX_IMPORT_CHARS = 5 * 1024 * 1024;
+
+  function isPlainObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function buildExportData(tasks, done, time, now) {
+    return {
+      app: 'DisciplineTracker',
+      version: 2,
+      exportedAt: new Date(typeof now === 'number' ? now : Date.now()).toISOString(),
+      tasks: tasks || [],
+      done: done || {},
+      time: time || []
+    };
+  }
+
+  /**
+   * Fully validates and normalises a backup before anything is overwritten.
+   * Returns { ok: true, data: { tasks, done, time } } or { ok: false, error }.
+   */
+  function validateImportData(raw) {
+    function fail(msg) { return { ok: false, error: msg }; }
+
+    if (!isPlainObject(raw)) return fail('File is not a Discipline Tracker backup');
+    if (raw.app !== 'DisciplineTracker') return fail('File is not a Discipline Tracker backup');
+    if (raw.version !== 2) return fail('Unsupported backup version');
+    if (!Array.isArray(raw.tasks)) return fail('Backup has no task list');
+    if (!isPlainObject(raw.done)) return fail('Backup has an invalid done list');
+    if (!Array.isArray(raw.time)) return fail('Backup has an invalid time list');
+    if (raw.tasks.length > 5000) return fail('Backup contains too many tasks');
+    if (raw.time.length > 200000) return fail('Backup contains too many time entries');
+
+    var tasks = [], byId = {};
+    for (var i = 0; i < raw.tasks.length; i++) {
+      var t = raw.tasks[i];
+      var label = 'Task ' + (i + 1);
+      if (!isPlainObject(t)) return fail(label + ' is not an object');
+      if (typeof t.id !== 'string' || !t.id || t.id.length > 200) return fail(label + ' has an invalid id');
+      if (byId[t.id]) return fail('Backup contains duplicate task ids');
+      if (typeof t.name !== 'string' || !t.name.trim() || t.name.length > 500) return fail(label + ' has an invalid name');
+      if (REPEATS.indexOf(t.repeat) === -1) return fail(label + ' has an unknown repeat type');
+      if (!isValidDate(t.deadline)) return fail(label + ' has an invalid deadline');
+      if (!isValidDate(t.createdAt)) return fail(label + ' has an invalid creation date');
+
+      var repeatUntil = (t.repeatUntil === undefined || t.repeatUntil === null) ? '' : t.repeatUntil;
+      if (typeof repeatUntil !== 'string') return fail(label + ' has an invalid repeat-until date');
+      if (t.repeat === 'once') {
+        repeatUntil = '';
+      } else if (repeatUntil !== '') {
+        if (!isValidDate(repeatUntil)) return fail(label + ' has an invalid repeat-until date');
+        if (repeatUntil < t.deadline) return fail(label + ' repeats until before its first deadline');
+      }
+
+      var interval = t.interval === undefined ? 1 : t.interval;
+      if (typeof interval !== 'number' || !isFinite(interval) || Math.floor(interval) !== interval || interval < 1 || interval > 100000) {
+        return fail(label + ' has an invalid interval');
+      }
+      if (t.repeat === 'interval' && interval < 2) return fail(label + ' needs an interval of at least 2 days');
+      if (t.repeat !== 'interval' && interval !== 1) return fail(label + ' has an interval but does not repeat by interval');
+
+      if (t.defaultDone !== undefined && typeof t.defaultDone !== 'boolean') return fail(label + ' has an invalid default state');
+      if (typeof t.amount !== 'number' || !isFinite(t.amount) || Math.floor(t.amount) !== t.amount || t.amount < 0 || t.amount > 1e9) {
+        return fail(label + ' has an invalid amount');
+      }
+      var unit = (t.unit === undefined || t.unit === null) ? '' : t.unit;
+      if (typeof unit !== 'string' || unit.length > 100) return fail(label + ' has an invalid unit');
+
+      var task = {
+        id: t.id,
+        name: t.name,
+        repeat: t.repeat,
+        deadline: t.deadline,
+        repeatUntil: repeatUntil,
+        interval: interval,
+        defaultDone: t.repeat === 'once' ? false : t.defaultDone === true,
+        amount: t.amount,
+        unit: t.amount > 0 ? unit : '',
+        createdAt: t.createdAt
+      };
+      if (t.completedAt !== undefined && t.completedAt !== null) {
+        if (typeof t.completedAt !== 'number' || !isFinite(t.completedAt) || t.completedAt <= 0) {
+          return fail(label + ' has an invalid completion time');
+        }
+        task.completedAt = t.completedAt;
+      }
+      tasks.push(task);
+      byId[task.id] = task;
+    }
+
+    var doneKeys = Object.keys(raw.done);
+    if (doneKeys.length > 500000) return fail('Backup contains too many done entries');
+    var done = {};
+    for (var j = 0; j < doneKeys.length; j++) {
+      var key = doneKeys[j];
+      var sep = key.lastIndexOf('|');
+      if (sep <= 0) return fail('Backup contains a done entry with an invalid key');
+      var taskId = key.slice(0, sep), date = key.slice(sep + 1);
+      if (!byId[taskId]) return fail('Backup contains a done entry for an unknown task');
+      if (!isValidDate(date)) return fail('Backup contains a done entry with an invalid date');
+      var val = raw.done[key];
+      if (typeof val === 'boolean') {
+        done[key] = val;
+      } else if (typeof val === 'number' && isFinite(val) && Math.floor(val) === val && val >= 0) {
+        done[key] = val;
+      } else {
+        return fail('Backup contains a done entry with an invalid value');
+      }
+    }
+
+    var time = [], entryIds = {}, running = 0;
+    for (var k = 0; k < raw.time.length; k++) {
+      var e = raw.time[k];
+      var tlabel = 'Time entry ' + (k + 1);
+      if (!isPlainObject(e)) return fail(tlabel + ' is not an object');
+      if (typeof e.id !== 'string' || !e.id || e.id.length > 200) return fail(tlabel + ' has an invalid id');
+      if (entryIds[e.id]) return fail('Backup contains duplicate time entry ids');
+      if (typeof e.taskId !== 'string' || !byId[e.taskId]) return fail(tlabel + ' refers to an unknown task');
+      if (e.manual === true) {
+        if (!isValidDate(e.date)) return fail(tlabel + ' has an invalid date');
+        if (typeof e.minutes !== 'number' || !isFinite(e.minutes) || Math.floor(e.minutes) !== e.minutes || e.minutes < 1 || e.minutes > 9007199254740991) {
+          return fail(tlabel + ' has invalid minutes');
+        }
+        time.push({ id: e.id, taskId: e.taskId, date: e.date, minutes: e.minutes, manual: true });
+      } else {
+        if (e.manual !== undefined && e.manual !== false) return fail(tlabel + ' has an invalid type');
+        if (typeof e.start !== 'number' || !isFinite(e.start) || e.start <= 0) return fail(tlabel + ' has an invalid start time');
+        var end = e.end;
+        if (end === null || end === undefined) {
+          running++;
+          end = null;
+        } else if (typeof end !== 'number' || !isFinite(end) || end < e.start) {
+          return fail(tlabel + ' has an invalid end time');
+        }
+        time.push({ id: e.id, taskId: e.taskId, start: e.start, end: end });
+      }
+      entryIds[e.id] = true;
+    }
+    if (running > 1) return fail('Backup contains more than one running timer');
+
+    return { ok: true, data: { tasks: tasks, done: done, time: time } };
+  }
+
+  function parseImportText(text) {
+    if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'File is empty' };
+    if (text.length > MAX_IMPORT_CHARS) return { ok: false, error: 'File is too large' };
+    var raw;
+    try {
+      raw = JSON.parse(text);
+    } catch (e) {
+      return { ok: false, error: 'File is not valid JSON' };
+    }
+    return validateImportData(raw);
   }
 
   /* ================= recurring analysis ================= */
@@ -566,6 +723,10 @@
     periodTimeMs: periodTimeMs,
     formatDuration: formatDuration,
     formatClock: formatClock,
+    buildExportData: buildExportData,
+    validateImportData: validateImportData,
+    parseImportText: parseImportText,
+    MAX_IMPORT_CHARS: MAX_IMPORT_CHARS,
     analyzeTask: analyzeTask,
     recurringOverview: recurringOverview,
     fmtNum: fmtNum,
