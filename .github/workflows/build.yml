@@ -49,14 +49,14 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK (signed, installable)
-        run: gradle assembleDebug --no-daemon -p android
+      - name: Build release APK (signed, non-debuggable)
+        run: gradle assembleRelease --no-daemon -p android
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: discipline-tracker-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish release with APK
         uses: softprops/action-gh-release@v2
@@ -66,4 +66,4 @@ jobs:
           body: |
             Install this APK on your phone. The app checks this release on
             launch and offers the update when a newer version is published.
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/release/app-release.apk
