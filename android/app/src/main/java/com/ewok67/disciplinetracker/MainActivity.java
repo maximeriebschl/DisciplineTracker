@@ -6,16 +6,20 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 
 /**
  * Thin native shell: hosts the single-file web app (index.html) in a WebView
@@ -46,8 +50,37 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // keep navigation inside the app; no external browser handoff
-        webView.setWebViewClient(new WebViewClient());
+        // Lock the WebView down to the bundled local assets only. The app never needs
+        // web access: updates are downloaded natively by UpdateChecker, backups use SAF.
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setBlockNetworkLoads(true);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !isAllowedAssetUrl(request.getUrl());
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (isAllowedAssetUrl(request.getUrl())) {
+                    return null;
+                }
+                return new WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        403,
+                        "Forbidden",
+                        new HashMap<String, String>(),
+                        new ByteArrayInputStream(new byte[0])
+                );
+            }
+        });
 
         setContentView(webView);
 
@@ -113,6 +146,16 @@ public class MainActivity extends Activity {
 
         // automatic, throttled check on launch
         UpdateChecker.check(this, statusListener, false);
+    }
+
+    /** Only bundled files under file:///android_asset/ may load or be navigated to. */
+    private static boolean isAllowedAssetUrl(Uri uri) {
+        if (uri == null) return false;
+        if (!"file".equals(uri.getScheme())) return false;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/android_asset/")) return false;
+        if (path.contains("/../") || path.endsWith("/..") || path.contains("/./") || path.contains("\\")) return false;
+        return true;
     }
 
     /** Forwards update status (checking/latest/update-found/error) into the web UI. */
