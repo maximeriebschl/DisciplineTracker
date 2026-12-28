@@ -393,6 +393,18 @@
     return p ? p.deadline : null;
   }
 
+  function repeatLabel(task) {
+    switch (task.repeat) {
+      case 'once': return 'ONE-TIME';
+      case 'daily': return 'DAILY';
+      case 'weekly': return 'WEEKLY';
+      case 'monthly': return 'MONTHLY';
+      case 'yearly': return 'YEARLY';
+      case 'interval': return 'EVERY ' + task.interval + ' DAYS';
+    }
+    return String(task.repeat || '').toUpperCase();
+  }
+
   var api = {
     REPEATS: REPEATS,
     pad: pad,
@@ -428,7 +440,8 @@
     rangeStats: rangeStats,
     streak: streak,
     skippedDays: skippedDays,
-    nextDueDate: nextDueDate
+    nextDueDate: nextDueDate,
+    repeatLabel: repeatLabel
   };
 
   if (typeof module !== 'undefined' && module.exports) {

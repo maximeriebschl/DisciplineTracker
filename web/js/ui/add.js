@@ -22,17 +22,16 @@
     $('repeat-until-wrap').classList.toggle('hidden', !recurring);
   }
 
-  function resetForm(prefillDate) {
-    var logic = D.logic;
+  function resetForm() {
     form.repeat = 'once';
     form.defaultDone = false;
     $('f-name').value = '';
     $('f-amount').value = '';
     $('f-unit').value = '';
-    $('f-deadline').value = prefillDate || D.today();
+    $('f-deadline').value = D.today();
     $('f-repeat-until').value = '';
     $('f-interval').value = 3;
-    $('add-title').textContent = prefillDate ? 'TASK FOR ' + logic.parse(prefillDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase() : 'NEW TASK';
+    $('add-title').textContent = 'NEW TASK';
     $('add-hint').textContent = '';
     syncChips();
     D.nav.show('add');
@@ -65,11 +64,7 @@
       amount: amount, unit: amount ? unit : '', createdAt: D.today()
     });
     D.persist();
-    if (app.selectedDate && form.repeat === 'once' && deadline === app.selectedDate) {
-      D.nav.openDay(app.selectedDate);
-    } else {
-      D.nav.backToCalendar();
-    }
+    D.nav.backToList();
   }
 
   function init() {

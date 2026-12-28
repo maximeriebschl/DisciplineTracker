@@ -2,7 +2,7 @@
   'use strict';
 
   var LS_TASKS_V2 = 'dt_tasks_v2', LS_DONE_V2 = 'dt_done_v2', LS_TIME_V2 = 'dt_time_v2';
-  var LS_TASKS_V1 = 'dt_tasks_v1', LS_DONE_V1 = 'dt_done_v1', LS_MONTH_V1 = 'dt_month_v1', LS_SEEDED_V1 = 'dt_seeded_v1';
+  var LS_TASKS_V1 = 'dt_tasks_v1', LS_DONE_V1 = 'dt_done_v1';
 
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -29,6 +29,7 @@
   function load(now) {
     var logic = root.DT.logic;
     var today = logic.todayStr(now);
+    try { localStorage.removeItem('dt_month_v1'); } catch (e) {}
     var rawV2 = localStorage.getItem(LS_TASKS_V2);
 
     if (rawV2 !== null) {
@@ -95,7 +96,7 @@
     save: save,
     keys: {
       tasksV2: LS_TASKS_V2, doneV2: LS_DONE_V2, timeV2: LS_TIME_V2,
-      tasksV1: LS_TASKS_V1, doneV1: LS_DONE_V1, monthV1: LS_MONTH_V1, seededV1: LS_SEEDED_V1
+      tasksV1: LS_TASKS_V1, doneV1: LS_DONE_V1
     }
   };
 })(window);

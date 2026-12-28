@@ -22,33 +22,15 @@
   </header>
   <div id="data-error" class="data-error hidden"></div>
 
-  <!-- CALENDAR -->
-  <main id="screen-calendar">
-    <div class="cal-head">
-      <button class="nav-arrow" id="prev-month">&#8249;</button>
-      <div class="cal-title" id="cal-title"></div>
-      <button class="nav-arrow" id="next-month">&#8250;</button>
-    </div>
-    <div class="dow"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
-    <div class="grid" id="cal-grid"></div>
-  </main>
-
-  <!-- DAY -->
-  <main id="screen-day" class="hidden">
-    <button class="back-btn" id="day-back">&#8249; BACK</button>
-    <div class="day-head">
-      <h2 id="day-title"></h2>
-      <div class="day-pct" id="day-pct"></div>
-    </div>
-    <div class="progress"><div id="day-bar" style="width:0%"></div></div>
-    <div id="day-tasks"></div>
-    <button class="btn btn-ghost" id="add-for-day">+ ADD TASK FOR THIS DAY</button>
+  <!-- TASK LIST -->
+  <main id="screen-list">
+    <div id="list-body"></div>
   </main>
 
   <!-- ADD TASK -->
   <main id="screen-add" class="hidden">
     <button class="back-btn" id="add-back">&#8249; BACK</button>
-    <div class="day-head"><h2 id="add-title">NEW TASK</h2></div>
+    <div class="screen-head"><h2 id="add-title">NEW TASK</h2></div>
 
     <label>Task name</label>
     <input id="f-name" placeholder="e.g. Read pages" autocomplete="off">
@@ -58,7 +40,7 @@
       <div><input id="f-amount" type="number" min="1" placeholder="20" inputmode="numeric"></div>
       <div><input id="f-unit" placeholder="unit: pages, min, reps"></div>
     </div>
-    <div class="hint">Leave empty for a simple check-off task. With an amount you get a slider per day.</div>
+    <div class="hint">Leave empty for a simple check-off task. With an amount you get a slider per period.</div>
 
     <div id="default-wrap">
       <label>Starts as</label>
@@ -98,18 +80,10 @@
     <div class="hint" id="add-hint"></div>
   </main>
 
-  <!-- TASKS -->
-  <main id="screen-tasks" class="hidden">
-    <button class="back-btn" id="tasks-back">&#8249; BACK</button>
-    <div class="day-head"><h2>TASKS</h2></div>
-    <div id="tasks-list"></div>
-    <button class="btn btn-primary" id="tasks-add">+ ADD TASK</button>
-  </main>
-
   <!-- DASHBOARD -->
   <main id="screen-dashboard" class="hidden">
     <button class="back-btn" id="dash-back">&#8249; BACK</button>
-    <div class="day-head"><h2>ANALYTICS</h2></div>
+    <div class="screen-head"><h2>ANALYTICS</h2></div>
 
     <div class="stat-grid">
       <div class="stat"><div class="k">Completion rate</div><div class="v g" id="s-rate">0%</div></div>
@@ -139,7 +113,7 @@
   <!-- SETTINGS -->
   <main id="screen-settings" class="hidden">
     <button class="back-btn" id="settings-back">&#8249; BACK</button>
-    <div class="day-head"><h2>SETTINGS</h2></div>
+    <div class="screen-head"><h2>SETTINGS</h2></div>
 
     <div class="card2">
       <h3>App</h3>
@@ -161,9 +135,7 @@
 <script src="js/logic.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/ui/dom.js"></script>
-<script src="js/ui/calendar.js"></script>
-<script src="js/ui/day.js"></script>
-<script src="js/ui/tasks.js"></script>
+<script src="js/ui/list.js"></script>
 <script src="js/ui/add.js"></script>
 <script src="js/ui/dashboard.js"></script>
 <script src="js/ui/settings.js"></script>
