@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'index.html'
+      - 'web/**'
       - 'android/**'
       - '.github/workflows/build.yml'
   workflow_dispatch:
@@ -39,7 +39,10 @@ jobs:
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Copy web app into Android assets
-        run: mkdir -p android/app/src/main/assets && cp index.html android/app/src/main/assets/index.html
+        run: |
+          rm -rf android/app/src/main/assets
+          mkdir -p android/app/src/main/assets
+          cp -r web/. android/app/src/main/assets/
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
