@@ -7,18 +7,27 @@
 
   function today() { return logic.fmt(new Date()); }
 
-  var loaded = D.storage.load(today());
+  var loaded = D.storage.load(Date.now());
   var app = {
     tasks: loaded.tasks,
     done: loaded.done,
-    viewMonth: loaded.viewMonth,
-    selectedDate: null
+    time: loaded.time,
+    viewMonth: today().slice(0, 7),
+    selectedDate: null,
+    error: loaded.error,
+    readOnly: loaded.readOnly
   };
   D.app = app;
   D.today = today;
   D.persist = function () {
-    D.storage.save({ tasks: app.tasks, done: app.done, viewMonth: app.viewMonth });
+    D.storage.save(app);
   };
+
+  if (app.error) {
+    var banner = $('data-error');
+    banner.textContent = app.error;
+    banner.classList.remove('hidden');
+  }
 
   var SCREENS = ['calendar', 'day', 'add', 'dashboard', 'tasks', 'settings'];
   function show(name) {

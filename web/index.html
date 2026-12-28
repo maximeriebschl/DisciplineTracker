@@ -20,6 +20,7 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
+  <div id="data-error" class="data-error hidden"></div>
 
   <!-- CALENDAR -->
   <main id="screen-calendar">
@@ -59,12 +60,14 @@
     </div>
     <div class="hint">Leave empty for a simple check-off task. With an amount you get a slider per day.</div>
 
-    <label>Starts as</label>
-    <div class="chips" id="f-default">
-      <div class="chip rep on" data-v="no">NEEDS<br>CHECKING</div>
-      <div class="chip rep" data-v="yes">ALREADY<br>CHECKED</div>
+    <div id="default-wrap">
+      <label>Starts as</label>
+      <div class="chips" id="f-default">
+        <div class="chip rep on" data-v="no">NEEDS<br>CHECKING</div>
+        <div class="chip rep" data-v="yes">ALREADY<br>CHECKED</div>
+      </div>
+      <div class="hint" id="default-hint" style="margin-bottom:2px">Check it off each period when you complete it.</div>
     </div>
-    <div class="hint" id="default-hint" style="margin-bottom:2px">Check it off each day when you complete it.</div>
 
     <label>Repeat</label>
     <div class="chips" id="f-repeat">
@@ -72,6 +75,7 @@
       <div class="chip rep" data-v="daily">DAILY</div>
       <div class="chip rep" data-v="weekly">WEEKLY</div>
       <div class="chip rep" data-v="monthly">MONTHLY</div>
+      <div class="chip rep" data-v="yearly">YEARLY</div>
       <div class="chip rep" data-v="interval">CUSTOM</div>
     </div>
     <div id="interval-wrap" class="hidden">
@@ -81,12 +85,12 @@
 
     <div class="row2">
       <div>
-        <label>Start date</label>
-        <input id="f-start" type="date">
+        <label>Deadline</label>
+        <input id="f-deadline" type="date">
       </div>
-      <div>
-        <label>End date <span style="color:var(--dim)">(opt)</span></label>
-        <input id="f-end" type="date">
+      <div id="repeat-until-wrap" class="hidden">
+        <label>Repeat until <span style="color:var(--dim)">(opt)</span></label>
+        <input id="f-repeat-until" type="date">
       </div>
     </div>
 

@@ -36,7 +36,8 @@
     var tb = '';
     var taskStats = app.tasks.map(function (task) {
       var due = 0, sum = 0;
-      for (var dd = logic.parse(task.startDate); logic.fmt(dd) <= t; dd.setDate(dd.getDate() + 1)) {
+      var from = logic.isValidDate(task.createdAt) ? task.createdAt : task.deadline;
+      for (var dd = logic.parse(from); logic.fmt(dd) <= t; dd.setDate(dd.getDate() + 1)) {
         if (!logic.isDue(task, logic.fmt(dd))) continue;
         due++; sum += logic.taskProgress(task, logic.fmt(dd), app.done);
       }

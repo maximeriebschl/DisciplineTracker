@@ -5,7 +5,7 @@
   var $ = D.ui.dom.$;
 
   function deleteTask(id) {
-    var app = D.app, logic = D.logic;
+    var app = D.app;
     app.tasks = app.tasks.filter(function (x) { return x.id !== id; });
     Object.keys(app.done).forEach(function (k) { if (k.indexOf(id + '|') === 0) delete app.done[k]; });
     D.persist();
@@ -31,18 +31,19 @@
       box.innerHTML = list.map(function (task) {
         var badge, bcls;
         if (task.repeat === 'once') {
-          if (logic.isDone(task, task.startDate, app.done)) { badge = 'DONE'; bcls = 'none'; }
-          else if (task.startDate < t) { badge = 'MISSED'; bcls = 'missed'; }
-          else if (task.startDate === t) { badge = 'TODAY'; bcls = 'today'; }
-          else { badge = shortDate(task.startDate); bcls = 'soon'; }
+          var st = logic.onceStatus(task, app.done, Date.now());
+          if (st === 'done' || st === 'late') { badge = st === 'late' ? 'LATE' : 'DONE'; bcls = 'none'; }
+          else if (st === 'overdue') { badge = 'OVERDUE'; bcls = 'missed'; }
+          else if (task.deadline === t) { badge = 'TODAY'; bcls = 'today'; }
+          else { badge = shortDate(task.deadline); bcls = 'soon'; }
         } else {
           var nd = logic.nextDueDate(task, t);
-          if (nd === null) { badge = '—'; bcls = 'none'; }
+          if (nd === null) { badge = 'ENDED'; bcls = 'none'; }
           else if (nd === t) { badge = 'TODAY'; bcls = 'today'; }
           else { badge = shortDate(nd); bcls = 'soon'; }
         }
-        var rep = { once: 'ONCE', daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', interval: 'EVERY ' + task.interval + 'D' }[task.repeat] || task.repeat;
-        var range = shortDate(task.startDate) + (task.endDate ? ' → ' + shortDate(task.endDate) : '');
+        var rep = { once: 'ONCE', daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY', yearly: 'YEARLY', interval: 'EVERY ' + task.interval + 'D' }[task.repeat] || task.repeat;
+        var range = shortDate(task.deadline) + (task.repeatUntil ? ' → ' + shortDate(task.repeatUntil) : '');
         var stays = task.defaultDone ? ' · STAYS ✓' : '';
         var qty = task.amount ? ' · ' + task.amount + ' ' + esc(task.unit || '') : '';
         return '<div class="task-row" style="cursor:default">' +

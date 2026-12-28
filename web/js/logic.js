@@ -1,61 +1,350 @@
 (function (root) {
   'use strict';
 
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function dayDiff(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
-  function doneKey(id, date) { return id + '|' + date; }
+  var REPEATS = ['once', 'daily', 'weekly', 'monthly', 'yearly', 'interval'];
+  var DAY_MS = 86400000;
 
-  function isDue(task, dateStr) {
-    if (!task.startDate || dateStr < task.startDate) return false;
-    if (task.endDate && dateStr > task.endDate) return false;
-    var diff = dayDiff(task.startDate, dateStr);
-    if (diff < 0) return false;
-    var d = parse(dateStr), s = parse(task.startDate);
+  /* ================= date helpers (calendar dates, no time zone drift) ================= */
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmt(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function parseParts(s) {
+    if (typeof s !== 'string') return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1) return null;
+    var dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    if (d > dim) return null;
+    return { y: y, m: mo, d: d };
+  }
+
+  function isValidDate(s) { return parseParts(s) !== null; }
+
+  function parse(s) {
+    var p = parseParts(s);
+    if (!p) return new Date(NaN);
+    return new Date(p.y, p.m - 1, p.d);
+  }
+
+  function fromParts(y, m, d) {
+    return y + '-' + pad(m) + '-' + pad(d);
+  }
+
+  function utcMs(s) {
+    var p = parseParts(s);
+    if (!p) return NaN;
+    return Date.UTC(p.y, p.m - 1, p.d);
+  }
+
+  function fromUtcMs(ms) {
+    var d = new Date(ms);
+    return fromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+
+  function addDays(dateStr, n) {
+    var ms = utcMs(dateStr);
+    if (isNaN(ms)) return null;
+    return fromUtcMs(ms + n * DAY_MS);
+  }
+
+  function daysInMonth(y, m) {
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+
+  function addMonthsClamped(dateStr, months) {
+    var p = parseParts(dateStr);
+    if (!p) return null;
+    var total = p.y * 12 + (p.m - 1) + months;
+    var y2 = Math.floor(total / 12);
+    var m2 = total % 12 + 1;
+    var d2 = Math.min(p.d, daysInMonth(y2, m2));
+    return fromParts(y2, m2, d2);
+  }
+
+  function addYearsClamped(dateStr, years) {
+    return addMonthsClamped(dateStr, years * 12);
+  }
+
+  function dayDiff(a, b) {
+    var ma = utcMs(a), mb = utcMs(b);
+    if (isNaN(ma) || isNaN(mb)) return NaN;
+    return Math.round((mb - ma) / DAY_MS);
+  }
+
+  function todayStr(now) { return fmt(new Date(now)); }
+
+  /* ================= deadlines & periods ================= */
+
+  function deadlineFor(task, k) {
+    if (!task || !isValidDate(task.deadline) || !(k >= 1) || Math.floor(k) !== k) return null;
+    var first = task.deadline;
+    var d;
     switch (task.repeat) {
-      case 'once': return diff === 0;
-      case 'daily': return true;
-      case 'weekly': return d.getDay() === s.getDay();
-      case 'monthly': return d.getDate() === s.getDate();
+      case 'once':
+        if (k !== 1) return null;
+        d = first;
+        break;
+      case 'daily':
+        d = addDays(first, k - 1);
+        break;
+      case 'weekly':
+        d = addDays(first, 7 * (k - 1));
+        break;
+      case 'monthly':
+        d = addMonthsClamped(first, k - 1);
+        break;
+      case 'yearly':
+        d = addYearsClamped(first, k - 1);
+        break;
       case 'interval':
-        var n = parseInt(task.interval, 10) || 1;
-        return n <= 1 ? true : diff % n === 0;
+        var n = parseInt(task.interval, 10);
+        if (!(n >= 2)) return null;
+        d = addDays(first, n * (k - 1));
+        break;
+      default:
+        return null;
     }
-    return false;
+    if (task.repeat !== 'once' && isValidDate(task.repeatUntil) && d > task.repeatUntil) return null;
+    return d;
   }
-  function dueOn(tasks, dateStr) {
-    return tasks.filter(function (t) { return isDue(t, dateStr); });
-  }
-  function progressValue(task, dateStr, done) {
-    var v = done[doneKey(task.id, dateStr)];
-    if (typeof v === 'number') return v;
-    if (task.amount) return task.defaultDone ? task.amount : 0;
-    return 0;
-  }
-  function isDone(task, dateStr, done) {
-    var v = done[doneKey(task.id, dateStr)];
-    if (task.amount) return progressValue(task, dateStr, done) >= task.amount;
-    return task.defaultDone ? v !== false : v === true;
-  }
-  function taskProgress(task, dateStr, done) {
-    if (task.amount) {
-      return Math.max(0, Math.min(1, progressValue(task, dateStr, done) / task.amount));
+
+  function periodInfo(task, k) {
+    var deadline = deadlineFor(task, k);
+    if (!deadline) return null;
+    var start;
+    if (k === 1) {
+      start = isValidDate(task.createdAt) ? task.createdAt : task.deadline;
+    } else {
+      start = addDays(deadlineFor(task, k - 1), 1);
     }
-    return isDone(task, dateStr, done) ? 1 : 0;
+    return { k: k, start: start, deadline: deadline };
   }
-  function toggleDone(task, dateStr, done) {
-    var k = doneKey(task.id, dateStr);
-    if (task.amount) {
-      done[k] = isDone(task, dateStr, done) ? 0 : task.amount;
-    } else if (isDone(task, dateStr, done)) {
+
+  /** Smallest period index k whose deadline is >= dateStr, or null if the schedule has ended. */
+  function periodIndexAt(task, dateStr) {
+    if (!task || !isValidDate(task.deadline) || !isValidDate(dateStr)) return null;
+    if (task.repeat === 'once') return dateStr <= task.deadline ? 1 : null;
+    var first = task.deadline;
+    var diff = dayDiff(first, dateStr);
+    if (diff <= 0) return 1;
+    var k;
+    var pd = parseParts(first), td = parseParts(dateStr);
+    switch (task.repeat) {
+      case 'daily':
+        k = diff + 1;
+        break;
+      case 'weekly':
+        k = Math.ceil(diff / 7) + 1;
+        break;
+      case 'monthly':
+        k = Math.max(1, (td.y - pd.y) * 12 + (td.m - pd.m) + 1);
+        break;
+      case 'yearly':
+        k = Math.max(1, td.y - pd.y + 1);
+        break;
+      case 'interval':
+        var n = parseInt(task.interval, 10);
+        if (!(n >= 2)) return null;
+        k = Math.ceil(diff / n) + 1;
+        break;
+      default:
+        return null;
+    }
+    if (k < 1) k = 1;
+    var guard = 0;
+    while (k > 1 && guard++ < 1000) {
+      var prev = deadlineFor(task, k - 1);
+      if (prev === null) return null;
+      if (prev < dateStr) break;
+      k--;
+    }
+    guard = 0;
+    while (guard++ < 1000) {
+      var d = deadlineFor(task, k);
+      if (d === null) return null;
+      if (d >= dateStr) return k;
+      k++;
+    }
+    return null;
+  }
+
+  /** Period containing today (or the next one when today is before its first deadline). null = schedule ended. */
+  function currentPeriod(task, today) {
+    var k = periodIndexAt(task, today);
+    if (k === null) return null;
+    return periodInfo(task, k);
+  }
+
+  function lastPeriodIndex(task) {
+    if (task.repeat === 'once') return deadlineFor(task, 1) ? 1 : 0;
+    var k = 1;
+    while (deadlineFor(task, k) !== null) k++;
+    return k - 1;
+  }
+
+  /** All periods that have happened, plus the current one. */
+  function periodsForTask(task, today) {
+    if (!task || REPEATS.indexOf(task.repeat) === -1) return [];
+    var cur = currentPeriod(task, today);
+    var count = cur ? cur.k : lastPeriodIndex(task);
+    var out = [];
+    for (var k = 1; k <= count; k++) {
+      var p = periodInfo(task, k);
+      if (p) out.push(p);
+    }
+    return out;
+  }
+
+  function findPeriodByDeadline(task, dateStr) {
+    var k = periodIndexAt(task, dateStr);
+    if (k === null) return null;
+    var p = periodInfo(task, k);
+    if (!p || p.deadline !== dateStr) return null;
+    return p;
+  }
+
+  /* ================= period done / progress ================= */
+
+  function doneKey(id, deadline) { return id + '|' + deadline; }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function periodAmount(task, deadline, done) {
+    var v = done[doneKey(task.id, deadline)];
+    if (task.amount > 0) {
+      if (typeof v === 'number' && isFinite(v)) return clamp(v, 0, task.amount);
+      if (v === true) return task.amount;
+      if (v === false) return 0;
+      return task.defaultDone ? task.amount : 0;
+    }
+    if (v === true) return 1;
+    if (v === false) return 0;
+    return task.defaultDone ? 1 : 0;
+  }
+
+  function isPeriodDone(task, deadline, done) {
+    if (task.amount > 0) return periodAmount(task, deadline, done) >= task.amount;
+    return periodAmount(task, deadline, done) >= 1;
+  }
+
+  function periodProgress(task, deadline, done) {
+    if (task.amount > 0) {
+      return clamp(periodAmount(task, deadline, done) / task.amount, 0, 1);
+    }
+    return isPeriodDone(task, deadline, done) ? 1 : 0;
+  }
+
+  function toggleDone(task, deadline, done) {
+    var k = doneKey(task.id, deadline);
+    if (task.amount > 0) {
+      done[k] = isPeriodDone(task, deadline, done) ? 0 : task.amount;
+    } else if (isPeriodDone(task, deadline, done)) {
       done[k] = false;
     } else if (task.defaultDone) {
       delete done[k];
     } else {
       done[k] = true;
     }
+    return done;
   }
+
+  function onceStatus(task, done, now) {
+    if (isPeriodDone(task, task.deadline, done)) {
+      if (typeof task.completedAt === 'number' && task.completedAt > 0) {
+        if (fmt(new Date(task.completedAt)) > task.deadline) return 'late';
+      }
+      return 'done';
+    }
+    return todayStr(now) > task.deadline ? 'overdue' : 'open';
+  }
+
+  /* ================= migration v1 -> v2 ================= */
+
+  function migrateV1(v1Tasks, v1Done) {
+    if (!Array.isArray(v1Tasks)) return { ok: false, error: 'Legacy tasks are not a list' };
+    if (v1Done === undefined || v1Done === null) v1Done = {};
+    if (typeof v1Done !== 'object' || Array.isArray(v1Done)) return { ok: false, error: 'Legacy done data is not an object' };
+
+    var tasks = [];
+    var ids = {};
+    for (var i = 0; i < v1Tasks.length; i++) {
+      var raw = v1Tasks[i];
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'Invalid legacy task' };
+      if (typeof raw.id !== 'string' || !raw.id) return { ok: false, error: 'Legacy task without id' };
+      if (ids[raw.id]) return { ok: false, error: 'Duplicate legacy task id' };
+      if (typeof raw.name !== 'string' || !raw.name.trim()) return { ok: false, error: 'Legacy task without name' };
+      if (!isValidDate(raw.startDate)) return { ok: false, error: 'Legacy task with invalid start date' };
+      if (REPEATS.indexOf(raw.repeat) === -1 || raw.repeat === 'yearly') {
+        if (REPEATS.indexOf(raw.repeat) === -1) return { ok: false, error: 'Legacy task with unknown repeat' };
+      }
+      var repeat = raw.repeat;
+      var endDate = raw.endDate === undefined || raw.endDate === null ? '' : raw.endDate;
+      if (endDate !== '' && !isValidDate(endDate)) return { ok: false, error: 'Legacy task with invalid end date' };
+      if (endDate !== '' && endDate < raw.startDate) return { ok: false, error: 'Legacy task ends before it starts' };
+
+      var interval = 1;
+      if (repeat === 'interval') {
+        interval = Number(raw.interval);
+        if (!(Math.floor(interval) === interval) || interval < 2) return { ok: false, error: 'Legacy task with invalid interval' };
+      }
+
+      var amount = 0;
+      if (raw.amount !== undefined && raw.amount !== null && raw.amount !== '') {
+        amount = Number(raw.amount);
+        if (!isFinite(amount) || amount < 0 || Math.floor(amount) !== amount) return { ok: false, error: 'Legacy task with invalid amount' };
+      }
+      var unit = '';
+      if (raw.unit !== undefined && raw.unit !== null) {
+        if (typeof raw.unit !== 'string') return { ok: false, error: 'Legacy task with invalid unit' };
+        unit = raw.unit;
+      }
+
+      ids[raw.id] = true;
+      tasks.push({
+        id: raw.id,
+        name: raw.name,
+        repeat: repeat,
+        deadline: raw.startDate,
+        repeatUntil: repeat === 'once' ? '' : endDate,
+        interval: interval,
+        defaultDone: repeat === 'once' ? false : raw.defaultDone === true,
+        amount: amount,
+        unit: amount > 0 ? unit : '',
+        createdAt: raw.startDate
+      });
+    }
+
+    var done = {};
+    var keys = Object.keys(v1Done);
+    for (var j = 0; j < keys.length; j++) {
+      var key = keys[j];
+      var sep = key.lastIndexOf('|');
+      if (sep <= 0) return { ok: false, error: 'Legacy done entry with invalid key' };
+      var id = key.slice(0, sep), date = key.slice(sep + 1);
+      if (!isValidDate(date)) return { ok: false, error: 'Legacy done entry with invalid date' };
+      var val = v1Done[key];
+      if (typeof val !== 'boolean' && !(typeof val === 'number' && isFinite(val) && val >= 0)) {
+        return { ok: false, error: 'Legacy done entry with invalid value' };
+      }
+      if (ids[id]) done[doneKey(id, date)] = val;
+    }
+
+    return { ok: true, tasks: tasks, done: done, time: [] };
+  }
+
+  /* ================= legacy day helpers (used by calendar/day/dashboard until replaced) ================= */
+
+  function isDue(task, dateStr) { return !!findPeriodByDeadline(task, dateStr); }
+  function dueOn(tasks, dateStr) { return tasks.filter(function (t) { return isDue(t, dateStr); }); }
+  function progressValue(task, dateStr, done) { return periodAmount(task, dateStr, done); }
+  function isDone(task, dateStr, done) { return isPeriodDone(task, dateStr, done); }
+  function taskProgress(task, dateStr, done) { return periodProgress(task, dateStr, done); }
+
   function dayPct(tasks, done, dateStr) {
     var d = dueOn(tasks, dateStr);
     if (!d.length) return { due: 0, dn: 0, pct: -1 };
@@ -66,13 +355,6 @@
   function fmtNum(n) {
     return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
   }
-  function monthDays(ym) {
-    var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1;
-    var first = new Date(y, m, 1);
-    var offset = (first.getDay() + 6) % 7;
-    var dim = new Date(y, m + 1, 0).getDate();
-    return { y: y, m: m, offset: offset, dim: dim };
-  }
   function rangeStats(tasks, done, fromStr, toStr) {
     var due = 0, dn = 0;
     for (var d = parse(fromStr); fmt(d) <= toStr; d.setDate(d.getDate() + 1)) {
@@ -82,9 +364,9 @@
     }
     return { due: due, dn: dn };
   }
-  function streak(tasks, done, todayStr) {
+  function streak(tasks, done, today) {
     var s = 0;
-    for (var d = parse(todayStr); s < 365; d.setDate(d.getDate() - 1)) {
+    for (var d = parse(today); s < 365; d.setDate(d.getDate() - 1)) {
       var st = dayPct(tasks, done, fmt(d));
       if (st.due > 0 && st.dn === st.due) s++;
       else if (st.due === 0) continue;
@@ -92,42 +374,57 @@
     }
     return s;
   }
-  function skippedDays(tasks, done, todayStr) {
+  function skippedDays(tasks, done, today) {
     if (!tasks.length) return 0;
     var n = 0;
-    var earliest = tasks.reduce(function (a, t) { return t.startDate < a ? t.startDate : a; }, tasks[0].startDate);
-    for (var d = parse(earliest); fmt(d) < todayStr; d.setDate(d.getDate() + 1)) {
+    var earliest = tasks.reduce(function (a, t) {
+      var s = isValidDate(t.createdAt) ? t.createdAt : t.deadline;
+      return s < a ? s : a;
+    }, isValidDate(tasks[0].createdAt) ? tasks[0].createdAt : tasks[0].deadline);
+    for (var d = parse(earliest); fmt(d) < today; d.setDate(d.getDate() + 1)) {
       var st = dayPct(tasks, done, fmt(d));
       if (st.due > 0 && st.dn < st.due) n++;
     }
     return n;
   }
-  function nextDueDate(task, todayStr) {
-    if (!task.startDate) return null;
-    var start = task.startDate > todayStr ? task.startDate : todayStr;
-    for (var d = parse(start); ; d.setDate(d.getDate() + 1)) {
-      var ds = fmt(d);
-      if (task.endDate && ds > task.endDate) return null;
-      if (dayDiff(todayStr, ds) > 400) return null;
-      if (isDue(task, ds)) return ds;
-    }
+  function nextDueDate(task, today) {
+    if (task.repeat === 'once') return task.deadline >= today ? task.deadline : null;
+    var p = currentPeriod(task, today);
+    return p ? p.deadline : null;
   }
 
   var api = {
+    REPEATS: REPEATS,
     pad: pad,
     fmt: fmt,
     parse: parse,
+    isValidDate: isValidDate,
+    addDays: addDays,
+    addMonthsClamped: addMonthsClamped,
+    addYearsClamped: addYearsClamped,
     dayDiff: dayDiff,
+    todayStr: todayStr,
+    deadlineFor: deadlineFor,
+    periodInfo: periodInfo,
+    periodIndexAt: periodIndexAt,
+    currentPeriod: currentPeriod,
+    lastPeriodIndex: lastPeriodIndex,
+    periodsForTask: periodsForTask,
+    findPeriodByDeadline: findPeriodByDeadline,
     doneKey: doneKey,
+    periodAmount: periodAmount,
+    isPeriodDone: isPeriodDone,
+    periodProgress: periodProgress,
+    toggleDone: toggleDone,
+    onceStatus: onceStatus,
+    migrateV1: migrateV1,
     isDue: isDue,
     dueOn: dueOn,
     progressValue: progressValue,
     isDone: isDone,
     taskProgress: taskProgress,
-    toggleDone: toggleDone,
     dayPct: dayPct,
     fmtNum: fmtNum,
-    monthDays: monthDays,
     rangeStats: rangeStats,
     streak: streak,
     skippedDays: skippedDays,
