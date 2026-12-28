@@ -122,3 +122,44 @@ input:focus{border-color:var(--accent)}
   text-shadow:0 1px 2px rgba(0,0,0,.35)}
 #nav-new:active{transform:scale(.94)}
 .back-btn{background:transparent;border:none;color:var(--muted);font-size:12px;letter-spacing:1px;cursor:pointer;padding:6px 0;display:block;margin-bottom:4px}
+
+/* ---------- Recurring overview ---------- */
+.stat .v.small{font-size:16px}
+.stat-sub{font-size:8px;color:var(--dim);letter-spacing:1px;margin-top:4px;text-transform:uppercase}
+.overview-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.overview-card:active{opacity:.8}
+.overview-head{display:flex;align-items:center;gap:8px}
+.overview-head .name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chev{font-size:22px;color:var(--dim);line-height:1;flex-shrink:0}
+.overview-stats{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.overview-stats .k{font-size:8px;letter-spacing:1.5px;color:var(--dim)}
+.overview-stats .v{font-size:16px;font-weight:700;font-family:'Orbitron',sans-serif;margin-top:2px;white-space:nowrap}
+.overview-stats .v.small{font-size:13px}
+.overview-stats .v.g{color:var(--green)} .overview-stats .v.o{color:#ffaa00} .overview-stats .v.r{color:var(--accent2)}
+
+/* ---------- Task analysis ---------- */
+.chart{display:flex;align-items:flex-end;gap:4px}
+.chart-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.chart-bar-wrap{width:100%;height:88px;display:flex;align-items:flex-end;justify-content:center}
+.chart-bar{width:70%;max-width:18px;border-radius:4px 4px 2px 2px}
+.chart-bar.done{background:var(--green)} .chart-bar.missed{background:var(--accent2)} .chart-bar.running{background:var(--accent)}
+.chart-lbl{font-size:7px;color:var(--dim);margin-top:4px}
+.chart-legend{display:flex;gap:12px;margin-top:10px;font-size:8px;color:var(--dim);letter-spacing:1px}
+.chart-legend span{display:flex;align-items:center;gap:4px}
+.lg{display:inline-block;width:7px;height:7px;border-radius:2px}
+.lg.done{background:var(--green)} .lg.missed{background:var(--accent2)} .lg.running{background:var(--accent)}
+.hist-item{border-bottom:1px solid var(--line);padding:9px 0}
+.hist-item:last-child{border-bottom:none;padding-bottom:0}
+.hist-row{display:flex;align-items:center;gap:8px}
+.hist-check{width:22px;height:22px;border-radius:7px;border:2px solid var(--dim);background:transparent;color:#060b14;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;padding:0}
+.hist-check.checked{background:var(--green);border-color:var(--green)}
+.hist-main{flex:1;min-width:0}
+.hist-date{font-size:12px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.hist-k{color:var(--dim);font-weight:400;font-size:10px}
+.hist-meta{font-size:8px;color:var(--dim);margin-top:2px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-status{font-weight:800;letter-spacing:1px}
+.hist-status.done{color:var(--green)} .hist-status.missed{color:var(--accent2)} .hist-status.running{color:var(--accent)}
+.hist-time{font-size:12px;font-weight:700;min-width:48px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btn-outline{background:transparent;color:var(--accent);border:1px solid rgba(255,107,53,.45)}
+.period-form{margin-top:8px;padding:8px;background:#0c0d0f;border:1px solid var(--line);border-radius:10px}
+.btn-mini{white-space:nowrap}

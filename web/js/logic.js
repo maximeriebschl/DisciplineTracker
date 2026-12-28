@@ -423,60 +423,98 @@
     return (h > 0 ? pad(h) + ':' : '') + pad(m) + ':' + pad(sec);
   }
 
-  /* ================= legacy day helpers (used by calendar/day/dashboard until replaced) ================= */
+  /* ================= recurring analysis ================= */
 
-  function isDue(task, dateStr) { return !!findPeriodByDeadline(task, dateStr); }
-  function dueOn(tasks, dateStr) { return tasks.filter(function (t) { return isDue(t, dateStr); }); }
-  function progressValue(task, dateStr, done) { return periodAmount(task, dateStr, done); }
-  function isDone(task, dateStr, done) { return isPeriodDone(task, dateStr, done); }
-  function taskProgress(task, dateStr, done) { return periodProgress(task, dateStr, done); }
-
-  function dayPct(tasks, done, dateStr) {
-    var d = dueOn(tasks, dateStr);
-    if (!d.length) return { due: 0, dn: 0, pct: -1 };
-    var sum = 0;
-    d.forEach(function (t) { sum += taskProgress(t, dateStr, done); });
-    return { due: d.length, dn: sum, pct: Math.round(sum / d.length * 100) };
-  }
-  function fmtNum(n) {
-    return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
-  }
-  function rangeStats(tasks, done, fromStr, toStr) {
-    var due = 0, dn = 0;
-    for (var d = parse(fromStr); fmt(d) <= toStr; d.setDate(d.getDate() + 1)) {
-      var s = dayPct(tasks, done, fmt(d));
-      due += s.due;
-      dn += s.dn;
+  /**
+   * A period only counts towards rate and streak when it is expired (past its deadline day)
+   * or already done. The running period is therefore ignored until it is checked off.
+   */
+  function analyzeTask(task, done, entries, today, now) {
+    if (!task || task.repeat === 'once' || REPEATS.indexOf(task.repeat) === -1) return null;
+    var cur = currentPeriod(task, today);
+    var periods = periodsForTask(task, today);
+    var history = [];
+    var counted = [];
+    for (var i = 0; i < periods.length; i++) {
+      var p = periods[i];
+      var isDoneP = isPeriodDone(task, p.deadline, done);
+      var expired = p.deadline < today;
+      var countedP = expired || isDoneP;
+      var item = {
+        k: p.k, start: p.start, deadline: p.deadline,
+        done: isDoneP, expired: expired, counted: countedP,
+        current: !!cur && cur.k === p.k,
+        status: isDoneP ? 'done' : expired ? 'missed' : 'running',
+        timeMs: periodTimeMs(entries, task, p, now)
+      };
+      if (task.amount > 0) item.amount = periodAmount(task, p.deadline, done);
+      history.push(item);
+      if (countedP) counted.push(item);
     }
-    return { due: due, dn: dn };
-  }
-  function streak(tasks, done, today) {
-    var s = 0;
-    for (var d = parse(today); s < 365; d.setDate(d.getDate() - 1)) {
-      var st = dayPct(tasks, done, fmt(d));
-      if (st.due > 0 && st.dn === st.due) s++;
-      else if (st.due === 0) continue;
+
+    var completed = counted.filter(function (x) { return x.done; });
+    var currentStreak = 0;
+    for (var s = counted.length - 1; s >= 0; s--) {
+      if (counted[s].done) currentStreak++;
       else break;
     }
-    return s;
-  }
-  function skippedDays(tasks, done, today) {
-    if (!tasks.length) return 0;
-    var n = 0;
-    var earliest = tasks.reduce(function (a, t) {
-      var s = isValidDate(t.createdAt) ? t.createdAt : t.deadline;
-      return s < a ? s : a;
-    }, isValidDate(tasks[0].createdAt) ? tasks[0].createdAt : tasks[0].deadline);
-    for (var d = parse(earliest); fmt(d) < today; d.setDate(d.getDate() + 1)) {
-      var st = dayPct(tasks, done, fmt(d));
-      if (st.due > 0 && st.dn < st.due) n++;
+    var longestStreak = 0, run = 0;
+    for (var j = 0; j < counted.length; j++) {
+      if (counted[j].done) {
+        run++;
+        if (run > longestStreak) longestStreak = run;
+      } else {
+        run = 0;
+      }
     }
-    return n;
+
+    var completedTime = 0, amountSum = 0;
+    completed.forEach(function (x) { completedTime += x.timeMs; });
+    counted.forEach(function (x) { if (task.amount > 0) amountSum += x.amount || 0; });
+
+    return {
+      taskId: task.id,
+      history: history,
+      chart: history.slice(-12),
+      countedCount: counted.length,
+      completedCount: completed.length,
+      missedCount: counted.length - completed.length,
+      rate: counted.length ? Math.round(completed.length / counted.length * 100) : 0,
+      currentStreak: currentStreak,
+      longestStreak: longestStreak,
+      totalMs: taskTotalMs(entries, task.id, now),
+      currentTimeMs: cur ? periodTimeMs(entries, task, cur, now) : 0,
+      avgPerCompletedPeriodMs: completed.length ? completedTime / completed.length : 0,
+      avgAmountPerPeriod: task.amount > 0 ? (counted.length ? amountSum / counted.length : 0) : null,
+      currentPeriod: cur
+    };
   }
-  function nextDueDate(task, today) {
-    if (task.repeat === 'once') return task.deadline >= today ? task.deadline : null;
-    var p = currentPeriod(task, today);
-    return p ? p.deadline : null;
+
+  function recurringOverview(tasks, done, entries, today, now) {
+    var rows = [];
+    var totalCounted = 0, totalCompleted = 0, totalMs = 0, bestStreak = 0;
+    (tasks || []).forEach(function (task) {
+      if (!task || task.repeat === 'once') return;
+      var a = analyzeTask(task, done, entries, today, now);
+      if (!a) return;
+      rows.push({ task: task, analysis: a });
+      totalCounted += a.countedCount;
+      totalCompleted += a.completedCount;
+      totalMs += a.totalMs;
+      if (a.currentStreak > bestStreak) bestStreak = a.currentStreak;
+    });
+    return {
+      rows: rows,
+      countedCount: totalCounted,
+      completedCount: totalCompleted,
+      rate: totalCounted ? Math.round(totalCompleted / totalCounted * 100) : 0,
+      streak: bestStreak,
+      totalMs: totalMs
+    };
+  }
+
+  function fmtNum(n) {
+    return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1);
   }
 
   function repeatLabel(task) {
@@ -528,17 +566,9 @@
     periodTimeMs: periodTimeMs,
     formatDuration: formatDuration,
     formatClock: formatClock,
-    isDue: isDue,
-    dueOn: dueOn,
-    progressValue: progressValue,
-    isDone: isDone,
-    taskProgress: taskProgress,
-    dayPct: dayPct,
+    analyzeTask: analyzeTask,
+    recurringOverview: recurringOverview,
     fmtNum: fmtNum,
-    rangeStats: rangeStats,
-    streak: streak,
-    skippedDays: skippedDays,
-    nextDueDate: nextDueDate,
     repeatLabel: repeatLabel
   };
 

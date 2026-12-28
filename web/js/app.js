@@ -27,7 +27,7 @@
     banner.classList.remove('hidden');
   }
 
-  var SCREENS = ['list', 'detail', 'add', 'dashboard', 'settings'];
+  var SCREENS = ['list', 'detail', 'analysis', 'add', 'dashboard', 'settings'];
   function show(name) {
     SCREENS.forEach(function (s) {
       var el = $('screen-' + s);
@@ -49,6 +49,7 @@
   $('add-back').addEventListener('click', backToList);
   $('dash-back').addEventListener('click', backToList);
   $('detail-back').addEventListener('click', backToList);
+  $('analysis-back').addEventListener('click', function () { D.ui.analysis.back(); });
 
   D.ui.add.init();
   D.ui.settings.init();

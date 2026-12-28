@@ -134,6 +134,102 @@ test('timer uses start timestamp, survives midnight and only one timer runs', ()
   assert.equal(withManual.some((e) => e.id === 'm1'), false);
 });
 
+test('analysis counts the running period only when done or expired', () => {
+  const task = { id: 'a', repeat: 'daily', deadline: '2026-03-01', createdAt: '2026-03-01', interval: 1, amount: 0, defaultDone: false };
+  const done = { 'a|2026-03-01': true, 'a|2026-03-03': true };
+  const now = new Date(2026, 2, 4, 12).getTime();
+  const a = logic.analyzeTask(task, done, [], '2026-03-04', now);
+  assert.equal(a.history.length, 4);
+  assert.deepEqual(a.history.map((x) => x.status), ['done', 'missed', 'done', 'running']);
+  assert.equal(a.countedCount, 3);
+  assert.equal(a.completedCount, 2);
+  assert.equal(a.rate, 67);
+  assert.equal(a.currentStreak, 1);
+  assert.equal(a.longestStreak, 1);
+  assert.equal(a.history[3].counted, false);
+  assert.equal(a.currentPeriod.deadline, '2026-03-04');
+
+  logic.toggleDone(task, '2026-03-04', done);
+  const b = logic.analyzeTask(task, done, [], '2026-03-04', now);
+  assert.equal(b.countedCount, 4);
+  assert.equal(b.rate, 75);
+  assert.equal(b.currentStreak, 2);
+  assert.equal(b.longestStreak, 2);
+  assert.equal(b.history[3].status, 'done');
+
+  // Next day the unchecked period expires and breaks the streak.
+  const c = logic.analyzeTask(task, { 'a|2026-03-01': true, 'a|2026-03-03': true }, [], '2026-03-05', now);
+  assert.deepEqual(c.history.map((x) => x.status), ['done', 'missed', 'done', 'missed', 'running']);
+  assert.equal(c.countedCount, 4);
+  assert.equal(c.completedCount, 2);
+  assert.equal(c.rate, 50);
+  assert.equal(c.currentStreak, 0);
+  assert.equal(c.longestStreak, 1);
+});
+
+test('analysis respects defaultDone and keeps chart to the last 12 periods', () => {
+  const habit = { id: 'd', repeat: 'daily', deadline: '2026-03-01', createdAt: '2026-03-01', defaultDone: true, amount: 0 };
+  const a = logic.analyzeTask(habit, { 'd|2026-03-02': false }, [], '2026-03-04', new Date(2026, 2, 4, 12).getTime());
+  assert.deepEqual(a.history.map((x) => x.status), ['done', 'missed', 'done', 'done']);
+  assert.equal(a.rate, 75);
+  assert.equal(a.currentStreak, 2);
+  assert.equal(a.longestStreak, 2);
+
+  const longTask = { id: 'l', repeat: 'daily', deadline: '2026-03-01', createdAt: '2026-03-01', defaultDone: false, amount: 0 };
+  const b = logic.analyzeTask(longTask, {}, [], '2026-03-14', new Date(2026, 2, 14, 12).getTime());
+  assert.equal(b.history.length, 14);
+  assert.equal(b.chart.length, 12);
+  assert.equal(b.chart[0].k, 3);
+  assert.equal(b.chart[11].k, 14);
+});
+
+test('analysis averages time per completed period and amount per counted period', () => {
+  const task = { id: 'r', repeat: 'daily', deadline: '2026-03-01', createdAt: '2026-03-01', amount: 20, unit: 'pages', defaultDone: false };
+  const done = { 'r|2026-03-01': 20, 'r|2026-03-03': 20, 'r|2026-03-04': 10 };
+  const entries = [
+    { id: 'm1', taskId: 'r', date: '2026-03-01', minutes: 20, manual: true },
+    { id: 'm2', taskId: 'r', date: '2026-03-02', minutes: 30, manual: true },
+    { id: 'e3', taskId: 'r', start: new Date(2026, 2, 3, 10, 0).getTime(), end: new Date(2026, 2, 3, 10, 10).getTime() },
+    { id: 'm4', taskId: 'r', date: '2026-03-04', minutes: 5, manual: true },
+    { id: 'x', taskId: 'other', date: '2026-03-01', minutes: 99, manual: true }
+  ];
+  const now = new Date(2026, 2, 4, 15).getTime();
+  const a = logic.analyzeTask(task, done, entries, '2026-03-04', now);
+  assert.equal(a.totalMs, 65 * 60000);
+  assert.equal(a.currentTimeMs, 5 * 60000);
+  // Completed periods are k1 and k3: (20 + 10) / 2 minutes.
+  assert.equal(a.avgPerCompletedPeriodMs, 15 * 60000);
+  assert.deepEqual(a.history.map((x) => x.timeMs / 60000), [20, 30, 10, 5]);
+  // Counted periods are k1..k3 (current k4 has 10/20 and is still running).
+  assert.ok(Math.abs(a.avgAmountPerPeriod - 40 / 3) < 1e-9);
+
+  logic.toggleDone(task, '2026-03-04', done);
+  const b = logic.analyzeTask(task, done, entries, '2026-03-04', now);
+  assert.equal(b.countedCount, 4);
+  assert.equal(b.avgAmountPerPeriod, 15);
+  assert.equal(b.avgPerCompletedPeriodMs, (20 + 10 + 5) / 3 * 60000);
+});
+
+test('recurring overview pools rate and reports best streak and total time', () => {
+  const a = { id: 'a', repeat: 'daily', deadline: '2026-03-01', createdAt: '2026-03-01', defaultDone: false, amount: 0 };
+  const b = { id: 'b', repeat: 'weekly', deadline: '2026-03-03', createdAt: '2026-03-01', defaultDone: false, amount: 0 };
+  const once = { id: 'o', repeat: 'once', deadline: '2026-03-03', createdAt: '2026-03-01', defaultDone: false, amount: 0 };
+  const done = { 'a|2026-03-01': true, 'a|2026-03-02': true, 'a|2026-03-03': true };
+  const entries = [
+    { id: '1', taskId: 'a', date: '2026-03-01', minutes: 10, manual: true },
+    { id: '2', taskId: 'b', date: '2026-03-02', minutes: 5, manual: true },
+    { id: '3', taskId: 'o', date: '2026-03-02', minutes: 7, manual: true }
+  ];
+  const ov = logic.recurringOverview([a, b, once], done, entries, '2026-03-04', new Date(2026, 2, 4, 12).getTime());
+  assert.equal(ov.rows.length, 2);
+  assert.equal(ov.countedCount, 4);
+  assert.equal(ov.completedCount, 3);
+  assert.equal(ov.rate, 75);
+  assert.equal(ov.streak, 3);
+  assert.equal(ov.totalMs, 15 * 60000);
+  assert.equal(logic.analyzeTask(once, done, entries, '2026-03-04', Date.now()), null);
+});
+
 test('v1 migration maps startDate, endDate and done entries', () => {
   const v1Tasks = [
     { id: 'a', name: 'Daily', repeat: 'daily', startDate: '2026-03-01', endDate: '2026-03-10', interval: 1, defaultDone: true, amount: 0, unit: '' },

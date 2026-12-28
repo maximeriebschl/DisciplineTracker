@@ -87,34 +87,26 @@
     <div class="hint" id="add-hint"></div>
   </main>
 
-  <!-- DASHBOARD -->
+  <!-- RECURRING OVERVIEW -->
   <main id="screen-dashboard" class="hidden">
     <button class="back-btn" id="dash-back">&#8249; BACK</button>
-    <div class="screen-head"><h2>ANALYTICS</h2></div>
+    <div class="screen-head"><h2>RECURRING OVERVIEW</h2></div>
 
     <div class="stat-grid">
-      <div class="stat"><div class="k">Completion rate</div><div class="v g" id="s-rate">0%</div></div>
-      <div class="stat"><div class="k">Current streak</div><div class="v o" id="s-streak">0d</div></div>
-      <div class="stat"><div class="k">Done today</div><div class="v" id="s-today">0/0</div></div>
-      <div class="stat"><div class="k">Done this week</div><div class="v" id="s-week">0/0</div></div>
-      <div class="stat"><div class="k">Done this month</div><div class="v" id="s-month">0/0</div></div>
-      <div class="stat"><div class="k">Skipped days</div><div class="v r" id="s-skips">0</div></div>
+      <div class="stat"><div class="k">Completion rate</div><div class="v" id="ov-rate">0%</div></div>
+      <div class="stat"><div class="k">Best streak</div><div class="v" id="ov-streak">0</div></div>
+      <div class="stat" style="grid-column:1 / -1"><div class="k">Total time</div><div class="v" id="ov-time">0m</div></div>
     </div>
 
-    <div class="card2">
-      <h3>Last 7 days</h3>
-      <div id="week-bars"></div>
-    </div>
+    <div class="section-title">RECURRING TASKS</div>
+    <div id="overview-list"></div>
+  </main>
 
-    <div class="card2">
-      <h3>Task completion</h3>
-      <div id="task-bars"></div>
-    </div>
-
-    <div class="card2">
-      <h3>By day of week</h3>
-      <div id="dow-bars"></div>
-    </div>
+  <!-- TASK ANALYSIS -->
+  <main id="screen-analysis" class="hidden">
+    <button class="back-btn" id="analysis-back">&#8249; BACK</button>
+    <div class="screen-head"><h2 id="analysis-title">ANALYSIS</h2></div>
+    <div id="analysis-body"></div>
   </main>
 
   <!-- SETTINGS -->
@@ -145,6 +137,7 @@
 <script src="js/ui/time.js"></script>
 <script src="js/ui/list.js"></script>
 <script src="js/ui/detail.js"></script>
+<script src="js/ui/analysis.js"></script>
 <script src="js/ui/add.js"></script>
 <script src="js/ui/dashboard.js"></script>
 <script src="js/ui/settings.js"></script>

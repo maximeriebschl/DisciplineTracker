@@ -31,7 +31,8 @@
       '<div class="detail-total" data-detail-period-time="' + esc(task.id) + '">' + logic.formatDuration(periodMs) + '</div>' +
       '<div class="detail-sub">' + (isRecurring ? 'this period' : 'total time') + '</div>' +
       (isRecurring ? '<div class="detail-sub" style="margin-top:8px">Total: <span data-detail-time="' + esc(task.id) + '">' + logic.formatDuration(totalMs) + '</span></div>' : '') +
-      '<div class="detail-actions">' + D.ui.time.timerButtonHtml(task, app) + '</div>' +
+      '<div class="detail-actions">' + D.ui.time.timerButtonHtml(task, app) +
+        (isRecurring ? '<button class="timer-btn" data-detail-analysis="' + esc(task.id) + '">ANALYSIS</button>' : '') + '</div>' +
       '</div>' +
       '<div class="card2"><h3>Add time manually</h3>' + D.ui.time.manualFormHtml(task.id, today) + '</div>' +
       '<div class="card2"><h3>Time entries</h3><div class="entries-list">' + D.ui.time.entriesListHtml(task.id, app, now) + '</div></div>';
@@ -41,6 +42,10 @@
 
     function rerender() { render(currentId); }
     D.ui.time.bindAll(body, app, rerender);
+    var analysisBtn = body.querySelector('[data-detail-analysis]');
+    if (analysisBtn) {
+      analysisBtn.addEventListener('click', function () { D.ui.analysis.open(task.id, 'detail'); });
+    }
     D.nav.show('detail');
   }
 

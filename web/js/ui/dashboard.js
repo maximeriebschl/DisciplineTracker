@@ -4,72 +4,52 @@
   var D = root.DT;
   var $ = D.ui.dom.$;
 
+  function colorClass(pct, hasData) {
+    if (!hasData) return '';
+    return pct >= 80 ? 'g' : pct >= 50 ? 'o' : 'r';
+  }
+
   function render() {
     var app = D.app, logic = D.logic, esc = D.ui.dom.esc;
-    var t = D.today();
-    var weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
-    var mStart = t.slice(0, 8) + '01';
-    var all = logic.rangeStats(app.tasks, app.done, '2000-01-01', t);
-    var rate = all.due ? Math.round(all.dn / all.due * 100) : 0;
-    $('s-rate').textContent = rate + '%';
-    $('s-rate').className = 'v ' + (rate >= 80 ? 'g' : rate >= 50 ? 'o' : 'r');
-    $('s-streak').textContent = logic.streak(app.tasks, app.done, t) + 'd';
-    var td = logic.dayPct(app.tasks, app.done, t);
-    $('s-today').textContent = td.due ? logic.fmtNum(td.dn) + '/' + td.due : '0';
-    var wk = logic.rangeStats(app.tasks, app.done, logic.fmt(weekAgo), t);
-    $('s-week').textContent = wk.due ? logic.fmtNum(wk.dn) + '/' + wk.due : '0';
-    var mo = logic.rangeStats(app.tasks, app.done, mStart, t);
-    $('s-month').textContent = mo.due ? logic.fmtNum(mo.dn) + '/' + mo.due : '0';
-    $('s-skips').textContent = logic.skippedDays(app.tasks, app.done, t);
+    var now = Date.now();
+    var today = D.today();
+    var ov = logic.recurringOverview(app.tasks, app.done, app.time, today, now);
 
-    var wh = '';
-    for (var i = 6; i >= 0; i--) {
-      var d = new Date(); d.setDate(d.getDate() - i);
-      var ds = logic.fmt(d), st = logic.dayPct(app.tasks, app.done, ds);
-      var lbl = d.toLocaleDateString('en-GB', { weekday: 'short' });
-      var pct = st.pct < 0 ? 0 : st.pct;
-      var col = st.pct < 0 ? 'var(--line)' : pct >= 80 ? 'var(--green)' : pct >= 50 ? '#ffaa00' : 'var(--accent2)';
-      wh += '<div class="bar-row"><div class="lbl">' + lbl + '</div><div class="bar"><div style="width:' + pct + '%;background:' + col + '"></div></div><div class="val">' + (st.pct < 0 ? '—' : pct + '%') + '</div></div>';
-    }
-    $('week-bars').innerHTML = wh;
+    $('ov-rate').textContent = ov.rate + '%';
+    $('ov-rate').className = 'v ' + colorClass(ov.rate, ov.countedCount > 0);
+    $('ov-streak').textContent = ov.streak;
+    $('ov-streak').className = 'v ' + (ov.streak > 0 ? 'o' : '');
+    $('ov-time').textContent = logic.formatDuration(ov.totalMs);
+    $('ov-time').className = 'v';
 
-    var tb = '';
-    var taskStats = app.tasks.map(function (task) {
-      var due = 0, sum = 0;
-      var from = logic.isValidDate(task.createdAt) ? task.createdAt : task.deadline;
-      for (var dd = logic.parse(from); logic.fmt(dd) <= t; dd.setDate(dd.getDate() + 1)) {
-        if (!logic.isDue(task, logic.fmt(dd))) continue;
-        due++; sum += logic.taskProgress(task, logic.fmt(dd), app.done);
-      }
-      return { name: task.name, amount: task.amount, unit: task.unit, due: due, sum: sum, pct: due ? Math.round(sum / due * 100) : 0 };
-    }).sort(function (a, b) { return a.pct - b.pct; });
-    taskStats.forEach(function (s) {
-      var col = s.pct >= 80 ? 'var(--green)' : s.pct >= 50 ? '#ffaa00' : 'var(--accent2)';
-      tb += '<div class="bar-row"><div class="lbl">' + esc(s.name) + '</div><div class="bar"><div style="width:' + s.pct + '%;background:' + col + '"></div></div><div class="val">' + s.pct + '%</div></div>';
-      if (s.amount && s.due) {
-        var avg = Math.round(s.sum / s.due * 10) / 10;
-        tb += '<div style="font-size:9px;color:var(--dim);margin:-5px 0 9px 96px">avg ' + logic.fmtNum(avg) + ' ' + esc(s.unit || '') + '/day</div>';
-      }
-    });
-    $('task-bars').innerHTML = tb || '<p style="font-size:11px;color:var(--dim)">No tasks yet</p>';
-
-    var dowNames = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-    var dowStats = [0, 0, 0, 0, 0, 0, 0].map(function () { return { due: 0, dn: 0 }; });
-    for (var dd = logic.parse('2000-01-01'); logic.fmt(dd) <= t; dd.setDate(dd.getDate() + 1)) {
-      var st2 = logic.dayPct(app.tasks, app.done, logic.fmt(dd));
-      if (st2.due > 0) {
-        var idx = (dd.getDay() + 6) % 7;
-        dowStats[idx].due += st2.due;
-        dowStats[idx].dn += st2.dn;
-      }
+    var box = $('overview-list');
+    if (!ov.rows.length) {
+      box.innerHTML = '<div class="empty-state">No recurring tasks yet.<br>Tap + to create one.</div>';
+    } else {
+      box.innerHTML = ov.rows.map(function (row) {
+        var t = row.task, a = row.analysis;
+        var meta = logic.repeatLabel(t);
+        if (t.amount > 0) meta += ' · ' + t.amount + ' ' + esc(t.unit || '');
+        if (!a.currentPeriod) meta += ' · ENDED';
+        return '<div class="overview-card" data-analysis="' + esc(t.id) + '">' +
+          '<div class="overview-head">' +
+            '<div style="flex:1;min-width:0"><div class="name">' + esc(t.name) + '</div>' +
+            '<div class="task-meta">' + meta + '</div></div>' +
+            '<div class="chev">&#8250;</div>' +
+          '</div>' +
+          '<div class="overview-stats">' +
+            '<div><div class="k">RATE</div><div class="v ' + colorClass(a.rate, a.countedCount > 0) + '">' + a.rate + '%</div></div>' +
+            '<div><div class="k">STREAK</div><div class="v ' + (a.currentStreak > 0 ? 'o' : '') + '">' + a.currentStreak + '</div></div>' +
+            '<div><div class="k">TOTAL TIME</div><div class="v small">' + logic.formatDuration(a.totalMs) + '</div></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('[data-analysis]'), function (el) {
+        el.addEventListener('click', function () {
+          D.ui.analysis.open(el.getAttribute('data-analysis'), 'dashboard');
+        });
+      });
     }
-    var db = '';
-    for (var j = 0; j < 7; j++) {
-      var pct2 = dowStats[j].due ? Math.round(dowStats[j].dn / dowStats[j].due * 100) : 0;
-      var col2 = dowStats[j].due === 0 ? 'var(--line)' : pct2 >= 80 ? 'var(--green)' : pct2 >= 50 ? '#ffaa00' : 'var(--accent2)';
-      db += '<div class="bar-row"><div class="lbl">' + dowNames[j] + '</div><div class="bar"><div style="width:' + pct2 + '%;background:' + col2 + '"></div></div><div class="val">' + (dowStats[j].due ? pct2 + '%' : '—') + '</div></div>';
-    }
-    $('dow-bars').innerHTML = db;
 
     D.nav.show('dashboard');
   }
