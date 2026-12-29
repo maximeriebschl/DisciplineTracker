@@ -46,7 +46,7 @@ public class UpdateChecker {
         void onStatus(String status);
     }
 
-    private static final String REPO_OWNER = "Ewok67";
+    private static final String REPO_OWNER = "maximeriebschl";
     private static final String REPO_NAME = "DisciplineTracker";
     private static final String API_URL =
             "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
