@@ -25,12 +25,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Stable signing key, committed to the repo. Every build signs with this
-      # exact file, so installed apps accept future APK updates no matter how
-      # much time passes between builds (CI caches are evicted after 7 idle
-      # days and would silently break update compatibility).
-      - name: Verify signing key
-        run: ls -la signing.p12
+      # Release signing material comes from repository secrets only:
+      # SIGNING_KEYSTORE_B64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS,
+      # SIGNING_KEY_PASSWORD. No keystore is stored in the repository.
 
       - name: Read version from gradle
         id: version
@@ -50,6 +47,11 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build release APK (signed, non-debuggable)
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon -p android
 
       - name: Upload APK artifact
