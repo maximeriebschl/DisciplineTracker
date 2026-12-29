@@ -54,12 +54,28 @@
   D.ui.add.init();
   D.ui.settings.init();
 
+  var lastMinute = Math.floor(Date.now() / 60000);
+  function refreshList(force) {
+    var minute = Math.floor(Date.now() / 60000);
+    if (!force && minute === lastMinute) return;
+    lastMinute = minute;
+    if ($('screen-list').classList.contains('hidden')) return;
+    D.ui.list.render();
+  }
+
   setInterval(function () {
     var now = Date.now();
     D.ui.time.refreshLive(now);
     D.ui.list.onTick(now);
     D.ui.detail.onTick(now);
+    refreshList(false);
   }, 1000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refreshList(true);
+  });
+  window.addEventListener('focus', function () { refreshList(true); });
+  window.addEventListener('pageshow', function () { refreshList(true); });
 
   D.ui.list.render();
 })(window);
