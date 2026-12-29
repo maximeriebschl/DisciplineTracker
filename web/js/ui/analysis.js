@@ -158,7 +158,7 @@
 
   function open(id, from) {
     currentId = id;
-    returnTo = from === 'detail' ? 'detail' : 'dashboard';
+    returnTo = (from === 'detail' || from === 'dashboard') ? from : 'list';
     openManualK = null;
     render();
   }
@@ -166,7 +166,8 @@
   function back() {
     openManualK = null;
     if (returnTo === 'detail') D.ui.detail.open(currentId);
-    else D.ui.dashboard.render();
+    else if (returnTo === 'dashboard') D.ui.dashboard.render();
+    else D.ui.list.render();
   }
 
   D.ui.analysis = { open: open, render: render, back: back };

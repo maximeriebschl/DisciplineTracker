@@ -3,6 +3,7 @@
   --accent:#ff6b35; --accent2:#ff3b3b;
   --green:#00ffa3; --card:#111214; --line:#232427; --bg:#000000;
   --track-fill:var(--accent);
+  --rem-red:#e5484d; --rem-orange:#f5a524; --rem-green:#30a46c;
   --shine: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -3px 6px rgba(0,0,0,.35);
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -165,6 +166,19 @@ input:focus{border-color:var(--accent)}
 .btn-outline{background:transparent;color:var(--accent);border:1px solid rgba(255,107,53,.45)}
 .period-form{margin-top:8px;padding:8px;background:#0c0d0f;border:1px solid var(--line);border-radius:10px}
 .btn-mini{white-space:nowrap}
+
+/* ---------- Minimal list additions ---------- */
+.task-sub{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:12px;flex-wrap:wrap}
+.rem{font-size:12px;font-weight:600;white-space:nowrap}
+.rem-red,.rem-overdue{color:var(--rem-red)}
+.rem-orange{color:var(--rem-orange)}
+.rem-green{color:var(--rem-green)}
+.rem-done{color:var(--dim)}
+.task-amt{font-size:12px;color:var(--muted);white-space:nowrap}
+.task-check-spacer{width:24px;height:24px;flex-shrink:0;display:block}
+.task-card.done{opacity:.6}
+.done-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:16px;padding:0 2px;background:transparent;border:none;color:var(--dim);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer}
+.done-toggle .chev{font-size:12px}
 
 /* ---------- Export / import ---------- */
 .confirm-box{margin-top:12px;padding:12px;border:1px solid rgba(255,107,53,.45);border-radius:12px;background:rgba(255,107,53,.07)}
