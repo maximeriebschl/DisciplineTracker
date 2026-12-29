@@ -8,11 +8,6 @@
   var returnTo = 'dashboard';
   var openManualK = null;
 
-  function rateClass(pct, hasData) {
-    if (!hasData) return '';
-    return pct >= 80 ? 'g' : pct >= 50 ? 'o' : 'r';
-  }
-
   function render() {
     var app = D.app, logic = D.logic, esc = D.ui.dom.esc, shortDate = D.ui.dom.shortDate;
     var task = app.tasks.filter(function (x) { return x.id === currentId; })[0];
@@ -27,9 +22,9 @@
     $('analysis-title').textContent = task.name;
 
     var html = '<div class="stat-grid">' +
-      '<div class="stat"><div class="k">Completion rate</div><div class="v ' + rateClass(a.rate, a.countedCount > 0) + '">' + a.rate + '%</div>' +
+      '<div class="stat"><div class="k">Completion rate</div><div class="v">' + a.rate + '%</div>' +
         '<div class="stat-sub">' + a.completedCount + ' of ' + a.countedCount + ' counted periods</div></div>' +
-      '<div class="stat"><div class="k">Current streak</div><div class="v ' + (a.currentStreak > 0 ? 'o' : '') + '">' + a.currentStreak + '</div>' +
+      '<div class="stat"><div class="k">Current streak</div><div class="v">' + a.currentStreak + '</div>' +
         '<div class="stat-sub">longest ' + a.longestStreak + '</div></div>' +
       '<div class="stat"><div class="k">Total time</div><div class="v small">' + logic.formatDuration(a.totalMs) + '</div></div>' +
       '<div class="stat"><div class="k">Current period</div><div class="v small">' + logic.formatDuration(a.currentTimeMs) + '</div>' +
@@ -40,13 +35,23 @@
         : '<div class="stat"><div class="k">Schedule</div><div class="v small">' + esc(logic.repeatLabel(task)) + '</div></div>') +
       '</div>';
 
+    if (a.currentPeriod && task.amount > 0) {
+      var curVal = logic.periodAmount(task, a.currentPeriod.deadline, app.done);
+      html += '<div class="card2"><h3>Current period · ' + shortDate(a.currentPeriod.deadline) + '</h3>' +
+        D.ui.dom.amountSliderHtml(task, a.currentPeriod.deadline, curVal) + '</div>';
+    }
+
+    html += '<div class="card2"><h3>Time entries</h3>' +
+      D.ui.time.manualFormHtml(task.id, today) +
+      '<div class="entries-list" style="margin-top:8px">' + D.ui.time.entriesListHtml(task.id, app, now) + '</div></div>';
+
     // Last 12 periods chart
     var maxMs = 0;
     a.chart.forEach(function (p) { if (p.timeMs > maxMs) maxMs = p.timeMs; });
     var bars = a.chart.map(function (p) {
       var h = maxMs > 0 ? Math.round(p.timeMs / maxMs * 100) : 0;
       var title = p.deadline + ' · ' + p.status.toUpperCase() + ' · ' + logic.formatDuration(p.timeMs);
-      var label = p.deadline.slice(8, 10) + '/' + p.deadline.slice(5, 7);
+      var label = p.deadline.slice(8, 10);
       return '<div class="chart-col" title="' + title + '">' +
         '<div class="chart-bar-wrap"><div class="chart-bar ' + p.status + '" style="height:' + (p.timeMs > 0 ? Math.max(h, 4) : 0) + '%"></div></div>' +
         '<div class="chart-lbl">' + label + '</div></div>';
@@ -72,7 +77,7 @@
       }
       return '<div class="hist-item">' +
         '<div class="hist-row">' +
-          '<button class="hist-check' + (p.done ? ' checked' : '') + '" data-check-period="' + p.deadline + '" aria-label="Toggle period done">' + (p.done ? '&#10003;' : '') + '</button>' +
+          '<button class="hist-check' + (p.done ? ' checked' : '') + '" data-check-period="' + p.deadline + '" aria-label="Toggle period done"><span class="box">' + (p.done ? '&#10003;' : '') + '</span></button>' +
           '<div class="hist-main">' +
             '<div class="hist-date">' + shortDate(p.deadline) + ' <span class="hist-k">#' + p.k + '</span></div>' +
             '<div class="hist-meta"><span class="hist-status ' + p.status + '">' + p.status.toUpperCase() + '</span>' + amountTxt + '</div>' +
@@ -85,8 +90,19 @@
     html += '<div class="card2"><h3>Period history</h3>' +
       (rows || '<div class="empty-state" style="padding:12px">No periods yet</div>') + '</div>';
 
+    html += '<div class="card2"><h3>Danger zone</h3>' + D.ui.dom.deleteControlHtml() + '</div>';
+
     var box = $('analysis-body');
     box.innerHTML = html;
+
+    D.ui.time.bindAll(box, app, render);
+    if (task.amount > 0 && a.currentPeriod) {
+      D.ui.dom.bindSlider(box, task, a.currentPeriod.deadline, function () {
+        D.persist();
+        render();
+      });
+    }
+    D.ui.dom.bindDelete(box, function () { D.ui.list.deleteTask(task.id); });
 
     Array.prototype.forEach.call(box.querySelectorAll('[data-check-period]'), function (el) {
       el.addEventListener('click', function () {
@@ -137,7 +153,7 @@
 
   function open(id, from) {
     currentId = id;
-    returnTo = from === 'detail' ? 'detail' : 'dashboard';
+    returnTo = (from === 'detail' || from === 'dashboard') ? from : 'list';
     openManualK = null;
     render();
   }
@@ -145,7 +161,8 @@
   function back() {
     openManualK = null;
     if (returnTo === 'detail') D.ui.detail.open(currentId);
-    else D.ui.dashboard.render();
+    else if (returnTo === 'dashboard') D.ui.dashboard.render();
+    else D.ui.list.render();
   }
 
   D.ui.analysis = { open: open, render: render, back: back };

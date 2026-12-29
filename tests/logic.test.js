@@ -316,6 +316,91 @@ test('defective import data is rejected with a reason', () => {
   assert.equal(logic.parseImportText(tooBig).ok, false);
 });
 
+test('remaining time counts to the end of the local deadline day', () => {
+  // 2026-03-29 is the DST switch day in Europe/Berlin (23 hours long).
+  assert.equal(logic.deadlineEndMs('2026-03-29') - logic.deadlineEndMs('2026-03-28'), 23 * 3600000);
+  assert.equal(logic.deadlineEndMs('2026-10-25') - logic.deadlineEndMs('2026-10-24'), 25 * 3600000);
+  assert.equal(logic.deadlineEndMs('2026-03-10'), new Date(2026, 2, 10, 23, 59, 59, 999).getTime());
+  assert.ok(Number.isNaN(logic.deadlineEndMs('2026-02-30')));
+});
+
+test('remaining time colours hit the 24 h, 3 day and overdue boundaries', () => {
+  const end = new Date(2026, 2, 10, 23, 59, 59, 999).getTime();
+  const H = 3600000, D = 24 * H;
+
+  // Overdue: at, before and after the end of the deadline day.
+  assert.equal(logic.remainingColor('2026-03-10', end), 'overdue');
+  assert.equal(logic.formatRemaining('2026-03-10', end), 'overdue');
+  assert.equal(logic.remainingColor('2026-03-10', end + 1), 'overdue');
+  assert.equal(logic.remainingColor('2026-03-10', end + 5 * D), 'overdue');
+  assert.equal(logic.remainingMs('2026-03-10', end + 1000), -1000);
+
+  // Red: anything under 24 h left.
+  assert.equal(logic.remainingColor('2026-03-10', end - 1), 'red');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 1), '1 min left');
+  assert.equal(logic.remainingColor('2026-03-10', end - D + 1), 'red');
+  assert.equal(logic.formatRemaining('2026-03-10', end - D + 1), '23 h left');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 5 * H - 30 * 60000), '5 h left');
+  assert.equal(logic.remainingColor('2026-03-10', end - 5 * H - 30 * 60000), 'red');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 59 * 60000), '59 min left');
+
+  // Orange: exactly 24 h up to just under 3 days left.
+  assert.equal(logic.remainingColor('2026-03-10', end - D), 'orange');
+  assert.equal(logic.formatRemaining('2026-03-10', end - D), '1 d left');
+  assert.equal(logic.remainingColor('2026-03-10', end - 2 * D - H), 'orange');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 2 * D - H), '2 d left');
+  assert.equal(logic.remainingColor('2026-03-10', end - 3 * D + 1), 'orange');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 3 * D + 1), '2 d left');
+
+  // Green: 3 days or more left.
+  assert.equal(logic.remainingColor('2026-03-10', end - 3 * D), 'green');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 3 * D), '3 d left');
+  assert.equal(logic.remainingColor('2026-03-10', end - 10 * D), 'green');
+  assert.equal(logic.formatRemaining('2026-03-10', end - 10 * D), '10 d left');
+
+  const info = logic.remainingInfo('2026-03-10', end - D);
+  assert.equal(info.color, 'orange');
+  assert.equal(info.text, '1 d left');
+  assert.equal(info.ms, D);
+});
+
+test('sortTasks orders one list by remaining time and splits off done tasks', () => {
+  const now = new Date(2026, 2, 10, 12, 0, 0).getTime();
+  const today = '2026-03-10';
+  const tasks = [
+    { id: 'green', name: 'Green', repeat: 'once', deadline: '2026-03-14', amount: 0, defaultDone: false, createdAt: today },
+    { id: 'orange', name: 'Orange', repeat: 'once', deadline: '2026-03-12', amount: 0, defaultDone: false, createdAt: today },
+    { id: 'today', name: 'Today', repeat: 'once', deadline: '2026-03-10', amount: 0, defaultDone: false, createdAt: today },
+    { id: 'overdue', name: 'Overdue', repeat: 'once', deadline: '2026-03-09', amount: 0, defaultDone: false, createdAt: today },
+    { id: 'daily', name: 'Daily', repeat: 'daily', deadline: '2026-03-08', createdAt: '2026-03-08', amount: 0, defaultDone: false },
+    { id: 'dailyDone', name: 'Daily done', repeat: 'daily', deadline: '2026-03-10', createdAt: '2026-03-10', amount: 0, defaultDone: true },
+    { id: 'onceDone', name: 'Once done', repeat: 'once', deadline: '2026-03-10', amount: 0, defaultDone: false, createdAt: today },
+    { id: 'ended', name: 'Ended', repeat: 'daily', deadline: '2026-03-01', repeatUntil: '2026-03-05', createdAt: '2026-03-01', amount: 0, defaultDone: false }
+  ];
+  const done = { 'onceDone|2026-03-10': true };
+  const list = logic.sortTasks(tasks, done, today, now);
+  assert.deepEqual(list.open.map((x) => x.task.id), ['overdue', 'daily', 'today', 'orange', 'green']);
+  assert.deepEqual(list.open.map((x) => x.text), [
+    'overdue', '11 h left', '11 h left', '2 d left', '4 d left'
+  ]);
+  assert.deepEqual(list.open.map((x) => x.color), ['overdue', 'red', 'red', 'orange', 'green']);
+  // Overdue once task and today's recurring period both count down to the local end of day.
+  assert.equal(list.open[0].deadline, '2026-03-09');
+  assert.equal(list.open[1].deadline, '2026-03-10');
+  assert.equal(list.open[2].deadline, '2026-03-10');
+
+  assert.deepEqual(list.done.map((x) => x.task.id), ['dailyDone', 'onceDone', 'ended']);
+  assert.deepEqual(list.done.map((x) => x.status), ['done', 'done', 'ended']);
+  assert.deepEqual(list.done.map((x) => x.text), ['done', 'done', 'ended']);
+  assert.deepEqual(list.done.map((x) => x.color), ['done', 'done', 'done']);
+  assert.equal(list.done[2].deadline, null);
+
+  // An unchecked recurring period moves back into the open list.
+  const reopened = logic.sortTasks(tasks, { 'onceDone|2026-03-10': true, 'dailyDone|2026-03-10': false }, today, now);
+  assert.equal(reopened.open.some((x) => x.task.id === 'dailyDone'), true);
+  assert.equal(reopened.done.some((x) => x.task.id === 'dailyDone'), false);
+});
+
 test('v1 migration maps startDate, endDate and done entries', () => {
   const v1Tasks = [
     { id: 'a', name: 'Daily', repeat: 'daily', startDate: '2026-03-01', endDate: '2026-03-10', interval: 1, defaultDone: true, amount: 0, unit: '' },

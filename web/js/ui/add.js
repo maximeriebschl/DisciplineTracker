@@ -4,7 +4,13 @@
   var D = root.DT;
   var $ = D.ui.dom.$;
 
-  var form = { repeat: 'once', defaultDone: false };
+  var form = { repeat: 'once', defaultDone: false, moreOpen: false };
+
+  function syncMore() {
+    $('more-fields').classList.toggle('hidden', !form.moreOpen);
+    $('more-toggle').setAttribute('aria-expanded', form.moreOpen ? 'true' : 'false');
+    $('more-toggle').textContent = form.moreOpen ? 'LESS' : 'MORE';
+  }
 
   function syncChips() {
     var recurring = form.repeat !== 'once';
@@ -25,6 +31,7 @@
   function resetForm() {
     form.repeat = 'once';
     form.defaultDone = false;
+    form.moreOpen = false;
     $('f-name').value = '';
     $('f-amount').value = '';
     $('f-unit').value = '';
@@ -34,6 +41,7 @@
     $('add-title').textContent = 'NEW TASK';
     $('add-hint').textContent = '';
     syncChips();
+    syncMore();
     D.nav.show('add');
   }
 
@@ -75,6 +83,10 @@
       c.addEventListener('click', function () { form.defaultDone = c.getAttribute('data-v') === 'yes'; syncChips(); });
     });
     $('save-task').addEventListener('click', saveTask);
+    $('more-toggle').addEventListener('click', function () {
+      form.moreOpen = !form.moreOpen;
+      syncMore();
+    });
     $('f-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveTask(); });
   }
 

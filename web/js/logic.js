@@ -263,6 +263,95 @@
     return todayStr(now) > task.deadline ? 'overdue' : 'open';
   }
 
+  /* ================= remaining time & list order ================= */
+
+  var HOUR_MS = 3600000;
+
+  /** Local end (23:59:59.999) of a YYYY-MM-DD deadline day. */
+  function deadlineEndMs(deadlineDate) {
+    var p = parseParts(deadlineDate);
+    if (!p) return NaN;
+    return new Date(p.y, p.m - 1, p.d, 23, 59, 59, 999).getTime();
+  }
+
+  function remainingMs(deadlineDate, now) {
+    return deadlineEndMs(deadlineDate) - now;
+  }
+
+  /** 'overdue' | 'red' (<24 h) | 'orange' (24 h to <3 d) | 'green' (>=3 d) */
+  function remainingColor(deadlineDate, now) {
+    var ms = remainingMs(deadlineDate, now);
+    if (!(ms > 0)) return 'overdue';
+    if (ms < DAY_MS) return 'red';
+    if (ms < 3 * DAY_MS) return 'orange';
+    return 'green';
+  }
+
+  function formatRemaining(deadlineDate, now) {
+    var ms = remainingMs(deadlineDate, now);
+    if (!(ms > 0)) return 'overdue';
+    if (ms < HOUR_MS) return Math.max(1, Math.floor(ms / 60000)) + ' min left';
+    if (ms < DAY_MS) return Math.floor(ms / HOUR_MS) + ' h left';
+    return Math.floor(ms / DAY_MS) + ' d left';
+  }
+
+  function remainingInfo(deadlineDate, now) {
+    return {
+      ms: remainingMs(deadlineDate, now),
+      color: remainingColor(deadlineDate, now),
+      text: formatRemaining(deadlineDate, now)
+    };
+  }
+
+  /**
+   * Splits tasks into the open list and the done list and sorts both.
+   * Open tasks are ordered by remaining time (most overdue first); done tasks
+   * (one-time done, current period done, or ended schedule) are most recent first.
+   */
+  function sortTasks(tasks, done, today, now) {
+    var open = [], finished = [];
+    (tasks || []).forEach(function (task) {
+      if (!task || REPEATS.indexOf(task.repeat) === -1) return;
+      var deadline = null, status = 'open';
+      if (task.repeat === 'once') {
+        deadline = isValidDate(task.deadline) ? task.deadline : null;
+        var st = onceStatus(task, done, now);
+        if (st === 'done' || st === 'late') status = 'done';
+      } else {
+        var p = currentPeriod(task, today);
+        if (!p) {
+          status = 'ended';
+        } else {
+          deadline = p.deadline;
+          if (isPeriodDone(task, p.deadline, done)) status = 'done';
+        }
+      }
+      var item = { task: task, deadline: deadline, status: status, ms: NaN, color: 'done', text: status };
+      if (deadline) {
+        var rem = remainingInfo(deadline, now);
+        item.ms = rem.ms;
+        if (status === 'open') {
+          item.color = rem.color;
+          item.text = rem.text;
+        }
+      }
+      if (status === 'open') open.push(item); else finished.push(item);
+    });
+
+    open.sort(function (a, b) {
+      if (a.ms !== b.ms) return a.ms - b.ms;
+      var an = a.task.name || '', bn = b.task.name || '';
+      return an < bn ? -1 : an > bn ? 1 : 0;
+    });
+    finished.sort(function (a, b) {
+      var ad = a.deadline || '', bd = b.deadline || '';
+      if (ad !== bd) return ad < bd ? 1 : -1;
+      var an = a.task.name || '', bn = b.task.name || '';
+      return an < bn ? -1 : an > bn ? 1 : 0;
+    });
+    return { open: open, done: finished };
+  }
+
   /* ================= migration v1 -> v2 ================= */
 
   function migrateV1(v1Tasks, v1Done) {
@@ -710,6 +799,12 @@
     periodProgress: periodProgress,
     toggleDone: toggleDone,
     onceStatus: onceStatus,
+    deadlineEndMs: deadlineEndMs,
+    remainingMs: remainingMs,
+    remainingColor: remainingColor,
+    formatRemaining: formatRemaining,
+    remainingInfo: remainingInfo,
+    sortTasks: sortTasks,
     migrateV1: migrateV1,
     isRunningEntry: isRunningEntry,
     entryDurationMs: entryDurationMs,
