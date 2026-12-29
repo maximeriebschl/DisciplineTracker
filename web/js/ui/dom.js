@@ -7,18 +7,16 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function pctClass(p) { return p >= 80 ? 'g' : p >= 50 ? 'o' : 'r'; }
   function shortDate(ds) {
     return D.logic.parse(ds).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
   }
 
   function amountSliderHtml(task, deadline, val) {
     if (!(task.amount > 0)) return '';
-    var pct = Math.round(val / task.amount * 100);
     return '<div class="qty-head"><span class="qty-val" data-qty="' + esc(task.id) + '">' +
       val + ' / ' + task.amount + ' ' + esc(task.unit || '') + '</span></div>' +
       '<input type="range" class="qty-slider" min="0" max="' + task.amount + '" step="1" value="' + val +
-      '" data-slider="' + esc(task.id) + '" data-deadline="' + esc(deadline) + '" style="--pct:' + pct + '%" aria-label="Progress">';
+      '" data-slider="' + esc(task.id) + '" data-deadline="' + esc(deadline) + '" aria-label="Progress">';
   }
 
   function bindSlider(container, task, deadline, onChange) {
@@ -27,8 +25,6 @@
     sl.addEventListener('input', function () {
       var v = +sl.value;
       D.app.done[D.logic.doneKey(task.id, deadline)] = v;
-      var pct = task.amount > 0 ? Math.round(v / task.amount * 100) : 0;
-      sl.style.setProperty('--pct', pct + '%');
       var label = container.querySelector('[data-qty="' + task.id + '"]');
       if (label) label.textContent = v + ' / ' + task.amount + ' ' + (task.unit || '');
     });
@@ -58,7 +54,7 @@
 
   D.ui = D.ui || {};
   D.ui.dom = {
-    $: $, esc: esc, pctClass: pctClass, shortDate: shortDate,
+    $: $, esc: esc, shortDate: shortDate,
     amountSliderHtml: amountSliderHtml, bindSlider: bindSlider,
     deleteControlHtml: deleteControlHtml, bindDelete: bindDelete
   };

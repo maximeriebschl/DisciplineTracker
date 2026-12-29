@@ -41,7 +41,7 @@
     var html = '<div class="task-card' + (done ? ' done' : '') + (item.status === 'ended' ? ' ended' : '') + '" data-id="' + esc(task.id) + '">' +
       '<div class="task-row">';
     if (period) {
-      html += '<button class="task-check' + (done ? ' checked' : '') + '" data-check="' + esc(task.id) + '" aria-label="Toggle done">' + (done ? '&#10003;' : '') + '</button>';
+      html += '<button class="task-check' + (done ? ' checked' : '') + '" data-check="' + esc(task.id) + '" aria-label="Toggle done"><span class="box">' + (done ? '&#10003;' : '') + '</span></button>';
     } else {
       html += '<span class="task-check-spacer" aria-hidden="true"></span>';
     }

@@ -97,7 +97,7 @@
     <div class="stat-grid">
       <div class="stat"><div class="k">Completion rate</div><div class="v" id="ov-rate">0%</div></div>
       <div class="stat"><div class="k">Best streak</div><div class="v" id="ov-streak">0</div></div>
-      <div class="stat" style="grid-column:1 / -1"><div class="k">Total time</div><div class="v" id="ov-time">0m</div></div>
+      <div class="stat wide"><div class="k">Total time</div><div class="v" id="ov-time">0m</div></div>
     </div>
 
     <div class="section-title">RECURRING TASKS</div>
@@ -123,24 +123,24 @@
 
     <div class="card2">
       <h3>Backup</h3>
-      <p style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5">Export all tasks, progress and time entries as a JSON file. Import checks the whole file first and asks before replacing your data.</p>
-      <button class="btn btn-primary" id="export-data" style="margin-top:0">EXPORT DATA</button>
+      <p class="card-note">Export all tasks, progress and time entries as a JSON file. Import checks the whole file first and asks before replacing your data.</p>
+      <button class="btn btn-primary" id="export-data">EXPORT DATA</button>
       <button class="btn btn-ghost" id="import-data">IMPORT DATA</button>
       <input type="file" id="import-file" accept="application/json,.json" class="hidden">
       <div class="hint" id="data-status"></div>
       <div class="confirm-box hidden" id="import-confirm">
         <div class="confirm-text" id="import-confirm-text"></div>
         <div class="row2">
-          <button class="btn btn-ghost" id="import-cancel" style="margin-top:0">CANCEL</button>
-          <button class="btn btn-primary" id="import-confirm-btn" style="margin-top:0">REPLACE DATA</button>
+          <button class="btn btn-ghost" id="import-cancel">CANCEL</button>
+          <button class="btn btn-primary" id="import-confirm-btn">REPLACE DATA</button>
         </div>
       </div>
     </div>
 
     <div class="card2">
       <h3>Updates</h3>
-      <p style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5">Check GitHub for a newer APK. You'll be asked to confirm the install.</p>
-      <button class="btn btn-primary" id="check-updates" style="margin-top:0">CHECK FOR UPDATES</button>
+      <p class="card-note">Check GitHub for a newer APK. You'll be asked to confirm the install.</p>
+      <button class="btn btn-primary" id="check-updates">CHECK FOR UPDATES</button>
       <div class="hint" id="update-status"></div>
     </div>
   </main>

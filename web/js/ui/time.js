@@ -33,7 +33,7 @@
         '<div class="entry-date">' + logic.entryDate(e) + ' · ' + (e.manual ? 'MANUAL' : 'TIMER') + (logic.isRunningEntry(e) ? ' · RUNNING' : '') + '</div>' +
         '<div class="entry-dur">' + dur + '</div>' +
         '</div>' +
-        '<button class="del-btn" data-del-entry="' + esc(e.id) + '" aria-label="Delete time entry">&#215;</button>' +
+        '<button class="del-btn" data-del-entry="' + esc(e.id) + '" aria-label="Delete time entry"><span class="del-circle">&#215;</span></button>' +
         '</div>';
     }).join('');
   }

@@ -8,11 +8,6 @@
   var returnTo = 'dashboard';
   var openManualK = null;
 
-  function rateClass(pct, hasData) {
-    if (!hasData) return '';
-    return pct >= 80 ? 'g' : pct >= 50 ? 'o' : 'r';
-  }
-
   function render() {
     var app = D.app, logic = D.logic, esc = D.ui.dom.esc, shortDate = D.ui.dom.shortDate;
     var task = app.tasks.filter(function (x) { return x.id === currentId; })[0];
@@ -27,9 +22,9 @@
     $('analysis-title').textContent = task.name;
 
     var html = '<div class="stat-grid">' +
-      '<div class="stat"><div class="k">Completion rate</div><div class="v ' + rateClass(a.rate, a.countedCount > 0) + '">' + a.rate + '%</div>' +
+      '<div class="stat"><div class="k">Completion rate</div><div class="v">' + a.rate + '%</div>' +
         '<div class="stat-sub">' + a.completedCount + ' of ' + a.countedCount + ' counted periods</div></div>' +
-      '<div class="stat"><div class="k">Current streak</div><div class="v ' + (a.currentStreak > 0 ? 'o' : '') + '">' + a.currentStreak + '</div>' +
+      '<div class="stat"><div class="k">Current streak</div><div class="v">' + a.currentStreak + '</div>' +
         '<div class="stat-sub">longest ' + a.longestStreak + '</div></div>' +
       '<div class="stat"><div class="k">Total time</div><div class="v small">' + logic.formatDuration(a.totalMs) + '</div></div>' +
       '<div class="stat"><div class="k">Current period</div><div class="v small">' + logic.formatDuration(a.currentTimeMs) + '</div>' +
@@ -56,7 +51,7 @@
     var bars = a.chart.map(function (p) {
       var h = maxMs > 0 ? Math.round(p.timeMs / maxMs * 100) : 0;
       var title = p.deadline + ' · ' + p.status.toUpperCase() + ' · ' + logic.formatDuration(p.timeMs);
-      var label = p.deadline.slice(8, 10) + '/' + p.deadline.slice(5, 7);
+      var label = p.deadline.slice(8, 10);
       return '<div class="chart-col" title="' + title + '">' +
         '<div class="chart-bar-wrap"><div class="chart-bar ' + p.status + '" style="height:' + (p.timeMs > 0 ? Math.max(h, 4) : 0) + '%"></div></div>' +
         '<div class="chart-lbl">' + label + '</div></div>';
@@ -82,7 +77,7 @@
       }
       return '<div class="hist-item">' +
         '<div class="hist-row">' +
-          '<button class="hist-check' + (p.done ? ' checked' : '') + '" data-check-period="' + p.deadline + '" aria-label="Toggle period done">' + (p.done ? '&#10003;' : '') + '</button>' +
+          '<button class="hist-check' + (p.done ? ' checked' : '') + '" data-check-period="' + p.deadline + '" aria-label="Toggle period done"><span class="box">' + (p.done ? '&#10003;' : '') + '</span></button>' +
           '<div class="hist-main">' +
             '<div class="hist-date">' + shortDate(p.deadline) + ' <span class="hist-k">#' + p.k + '</span></div>' +
             '<div class="hist-meta"><span class="hist-status ' + p.status + '">' + p.status.toUpperCase() + '</span>' + amountTxt + '</div>' +
