@@ -179,6 +179,8 @@ input:focus{border-color:var(--accent)}
 .task-card.done{opacity:.6}
 .done-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:16px;padding:0 2px;background:transparent;border:none;color:var(--dim);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer}
 .done-toggle .chev{font-size:12px}
+.more-toggle{display:block;width:100%;min-height:44px;margin-top:16px;padding:0 12px;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer;text-align:center}
+.opt{color:var(--dim)}
 
 /* ---------- Export / import ---------- */
 .confirm-box{margin-top:12px;padding:12px;border:1px solid rgba(255,107,53,.45);border-radius:12px;background:rgba(255,107,53,.07)}
