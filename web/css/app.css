@@ -2,6 +2,7 @@
   --fg:#f2f7ff; --muted:#8a94a3; --dim:#5a6472;
   --accent:#ff6b35; --accent2:#ff3b3b;
   --green:#00ffa3; --card:#111214; --line:#232427; --bg:#000000;
+  --track-fill:var(--accent);
   --shine: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -3px 6px rgba(0,0,0,.35);
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -46,7 +47,7 @@ main::-webkit-scrollbar{display:none}
 .qty-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
 .qty-val{font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap}
 .qty-slider{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;outline:none;cursor:pointer;
-  background:var(--line)}
+  background:linear-gradient(90deg,var(--track-fill) 0,var(--track-fill) var(--pct,0%),var(--line) var(--pct,0%),var(--line) 100%)}
 .qty-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
   background:linear-gradient(180deg,#ffb066 0%,#ff7a35 45%,#f4560d 100%);
   border:1px solid rgba(255,255,255,.3);

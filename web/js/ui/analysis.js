@@ -40,6 +40,16 @@
         : '<div class="stat"><div class="k">Schedule</div><div class="v small">' + esc(logic.repeatLabel(task)) + '</div></div>') +
       '</div>';
 
+    if (a.currentPeriod && task.amount > 0) {
+      var curVal = logic.periodAmount(task, a.currentPeriod.deadline, app.done);
+      html += '<div class="card2"><h3>Current period · ' + shortDate(a.currentPeriod.deadline) + '</h3>' +
+        D.ui.dom.amountSliderHtml(task, a.currentPeriod.deadline, curVal) + '</div>';
+    }
+
+    html += '<div class="card2"><h3>Time entries</h3>' +
+      D.ui.time.manualFormHtml(task.id, today) +
+      '<div class="entries-list" style="margin-top:8px">' + D.ui.time.entriesListHtml(task.id, app, now) + '</div></div>';
+
     // Last 12 periods chart
     var maxMs = 0;
     a.chart.forEach(function (p) { if (p.timeMs > maxMs) maxMs = p.timeMs; });
@@ -85,8 +95,19 @@
     html += '<div class="card2"><h3>Period history</h3>' +
       (rows || '<div class="empty-state" style="padding:12px">No periods yet</div>') + '</div>';
 
+    html += '<div class="card2"><h3>Danger zone</h3>' + D.ui.dom.deleteControlHtml() + '</div>';
+
     var box = $('analysis-body');
     box.innerHTML = html;
+
+    D.ui.time.bindAll(box, app, render);
+    if (task.amount > 0 && a.currentPeriod) {
+      D.ui.dom.bindSlider(box, task, a.currentPeriod.deadline, function () {
+        D.persist();
+        render();
+      });
+    }
+    D.ui.dom.bindDelete(box, function () { D.ui.list.deleteTask(task.id); });
 
     Array.prototype.forEach.call(box.querySelectorAll('[data-check-period]'), function (el) {
       el.addEventListener('click', function () {
